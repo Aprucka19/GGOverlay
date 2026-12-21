@@ -1,0 +1,16 @@
+GGOverlay: which file do I open?
+
+WINDOWS    GGOverlay-Setup-*.exe  (or GGOverlay-Portable-*.exe to run without installing)
+           Windows may say it protected your PC: click "More info", then "Run anyway".
+
+MAC        Apple chip (M1 or newer): GGOverlay-Mac-arm64-*.dmg
+           Intel Mac:                GGOverlay-Mac-x64-*.dmg
+           Drag GGOverlay to Applications and open it. macOS will refuse the first time:
+           go to System Settings > Privacy & Security and click "Open Anyway".
+
+LINUX      GGOverlay-Linux-*.AppImage  (chmod +x it, then run). The overlay is untested on Linux.
+
+The apps are not code-signed, which is why your computer warns you.
+
+To join a game: enter your name and the 8-letter room code from the host.
+No port forwarding or accounts needed.

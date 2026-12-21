@@ -125,7 +125,6 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .feed .toast { pointer-events: auto; }
 .recent li { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 3px 0; font-size: .85rem; }
 .recent li.undone span { text-decoration: line-through; color: var(--muted); }
-.hint { text-align: center; }
 .splash > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .splash button { pointer-events: auto; text-shadow: none; }
 .feed.top { bottom: auto; top: 8%; }

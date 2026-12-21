@@ -136,7 +136,6 @@ export function Overlay() {
             </ul>
           </>
         )}
-        {snap && mode === 'locked' && s.wiggle && desktop && <small class="hint">Wiggle here to use</small>}
         {snap && mode === 'palette' && <Palette rules={snap.game.ruleset.rules} players={snap.game.players} close={() => go('locked')} />}
       </div>
 

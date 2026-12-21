@@ -15,7 +15,8 @@
     "test:e2e": "npm run build && playwright test",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "installers": "node scripts/get-installers.mjs"
   },
   "build": {
     "appId": "com.prucka.ggoverlay",
@@ -49,7 +50,16 @@
       ],
       "icon": "build/icon.png",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "artifactName": "GGOverlay-Mac-${arch}-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon-win.png",
+      "category": "Game",
+      "artifactName": "GGOverlay-Linux-${version}.${ext}"
     }
   },
   "dependencies": {

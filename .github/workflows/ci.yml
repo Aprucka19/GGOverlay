@@ -19,6 +19,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npx playwright test game
+      - run: npx electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux
+          path: release/*.AppImage
+          if-no-files-found: error
 
   windows:
     runs-on: windows-latest
@@ -32,6 +38,36 @@ jobs:
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: GGOverlay-Windows
+          name: installer-windows
           path: release/*.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --mac --arm64 --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac
+          path: release/*.dmg
+          if-no-files-found: error
+
+  # One download with every installer, to pass on to friends.
+  bundle:
+    needs: [test, windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: installer-*, merge-multiple: true, path: all }
+      - run: cp scripts/HOW-TO-INSTALL.txt all/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GGOverlay-All-Platforms
+          path: all
           if-no-files-found: error

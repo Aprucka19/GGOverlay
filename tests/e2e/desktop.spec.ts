@@ -51,7 +51,8 @@ test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', a
   await main.getByLabel('Your name').fill('Wig')
   await main.getByRole('button', { name: 'Host game' }).click()
   const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
-  await expect(overlay.getByText('Wiggle here to use')).toBeVisible()
+  await expect(overlay.locator('.scores li')).toContainText(['Wig'])
+  await expect(overlay.locator('.panel .rules')).toHaveCount(0)
   const box = (await overlay.locator('.panel').boundingBox())!
 
   // Stand in for the real mouse: the main process only ever asks where the cursor is.
@@ -73,6 +74,6 @@ test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', a
   await expect(overlay.locator('.recent li').last()).toHaveClass(/undone/)
 
   await moveCursor(20, 600)
-  await expect(overlay.getByText('Wiggle here to use')).toBeVisible({ timeout: 5000 })
+  await expect(overlay.locator('.panel .rules')).toHaveCount(0, { timeout: 5000 })
   await app.close()
 })
