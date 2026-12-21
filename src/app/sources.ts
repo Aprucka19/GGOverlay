@@ -55,10 +55,31 @@ export async function listSource(indexUrl: string): Promise<Listing[]> {
   }))
 }
 
-/** Accepts a share link, a web address, or pasted JSON. */
+/** Chatbots wrap JSON in code fences and chatter; pull out the ruleset itself. */
+function findJson(value: string): string | null {
+  const fenced = [...value.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map((m) => m[1].trim()).filter((b) => /^[{[]/.test(b))
+  if (fenced.length) return fenced.at(-1)!
+  if (/^[{[]/.test(value)) return value
+  const start = value.indexOf('{')
+  const end = value.lastIndexOf('}')
+  return start >= 0 && end > start && value.includes('"rules"') ? value.slice(start, end + 1) : null
+}
+
+function parseRuleset(json: string): Ruleset {
+  let data: unknown
+  try {
+    data = JSON.parse(json)
+  } catch {
+    throw new Error('That ruleset has a formatting mistake. If a chatbot wrote it, ask it to resend it as valid JSON.')
+  }
+  return sanitizeRuleset(data)
+}
+
+/** Accepts a share link, a web address, pasted JSON, or a chatbot reply containing it. */
 export async function importText(input: string): Promise<Ruleset> {
   const value = input.trim()
-  if (value.startsWith('{') || value.startsWith('[')) return sanitizeRuleset(JSON.parse(value))
+  const json = findJson(value)
+  if (json) return parseRuleset(json)
   const shared = value.match(/#r=([A-Za-z0-9_-]+)/)
   if (shared) return decodeRuleset(shared[1])
   if (/^https:\/\//i.test(value)) return sanitizeRuleset(await fetchJson(rawUrl(value)))

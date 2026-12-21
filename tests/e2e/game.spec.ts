@@ -86,3 +86,13 @@ test('the overlay window mirrors the game and its palette fires rules', async ({
   await overlay.goto(`/?view=overlay&${RELAY}`)
   await expect(overlay.locator('.scores li')).toContainText(['Ola'])
 })
+
+test('turn a chatbot reply into a ruleset', async ({ page }) => {
+  await enter(page, 'Ivy')
+  await page.getByRole('button', { name: /Rulesets/ }).click()
+  await page.getByRole('button', { name: 'Make with AI' }).click()
+  await page.getByLabel('Chatbot answer').fill('All set!\n```json\n{"name":"Golf","rules":[{"type":"one","trigger":"Hits water","sips":2}]}\n```')
+  await page.getByRole('button', { name: 'Add to my library' }).click()
+  await expect(page.getByRole('heading', { name: 'Golf' })).toBeVisible()
+  expect(errors).toEqual([])
+})

@@ -6,6 +6,7 @@ import { REPO, webBase } from '../links'
 import { builtIn, communityIndex, importText, listSource, rawUrl, type Listing } from '../sources'
 import { loadLibrary, loadSettings, removeFromLibrary, saveSettings, saveToLibrary } from '../store'
 import { CopyButton, Qr, Sheet } from '../ui'
+import { AI_PROMPT } from '../aiPrompt'
 import { emptyRuleset, type Draft } from './Editor'
 
 export function download(r: Ruleset) {
@@ -17,7 +18,7 @@ export function download(r: Ruleset) {
 }
 
 export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => void }) {
-  const [tab, setTab] = useState<'mine' | 'get'>('mine')
+  const [tab, setTab] = useState<'mine' | 'get' | 'ai'>('mine')
   const [, refresh] = useState(0)
   const [sharing, setSharing] = useState<Ruleset | null>(null)
   const [message, setMessage] = useState('')
@@ -58,6 +59,7 @@ export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => 
       <nav class="tabs">
         <button class={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>My library</button>
         <button class={tab === 'get' ? 'on' : ''} onClick={() => setTab('get')}>Get rulesets</button>
+        <button class={tab === 'ai' ? 'on' : ''} onClick={() => setTab('ai')}>Make with AI</button>
       </nav>
       {message && <p class="notice" role="status">{message}</p>}
 
@@ -87,11 +89,39 @@ export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => 
             </section>
           ))}
         </>
+      ) : tab === 'ai' ? (
+        <WithAi add={add} addFiles={addFiles} />
       ) : (
         <Get add={add} addFiles={addFiles} />
       )}
       {sharing && <Share ruleset={sharing} close={() => setSharing(null)} />}
     </div>
+  )
+}
+
+function WithAi({ add, addFiles }: { add: (s: string) => Promise<void>; addFiles: (f: FileList | null) => Promise<void> }) {
+  const [reply, setReply] = useState('')
+  return (
+    <>
+      <section class="card">
+        <h2>1. Design it with a chatbot</h2>
+        <p class="muted">Copy this prompt into ChatGPT, Claude or any other. Work out the rules together, then tell it you are happy.</p>
+        <CopyButton text={AI_PROMPT} label="Copy prompt" />
+        <details>
+          <summary>See the prompt</summary>
+          <pre>{AI_PROMPT}</pre>
+        </details>
+      </section>
+      <section class="card">
+        <h2>2. Paste its final answer</h2>
+        <textarea rows={8} value={reply} aria-label="Chatbot answer" placeholder='The whole reply is fine; the { "format": "ggoverlay/ruleset" … } block is picked out.' onInput={(e) => setReply(e.currentTarget.value)} />
+        <button class="primary" disabled={!reply.trim()} onClick={() => void add(reply)}>Add to my library</button>
+        <label>
+          …or, if you saved it as a .json file
+          <input type="file" accept=".json,.txt,application/json" onChange={(e) => void addFiles(e.currentTarget.files)} />
+        </label>
+      </section>
+    </>
   )
 }
 

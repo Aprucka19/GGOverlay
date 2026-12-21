@@ -38,6 +38,8 @@ exclusive fullscreen covers every overlay of this kind.
 ## Rulesets
 
 - **Make** one in the app (Rulesets → New).
+- **Make with AI:** Rulesets → Make with AI gives you a prompt for any chatbot. Design the rules together,
+  then paste its final answer back (or save it as a `.json` file and import that).
 - **Share** it as a link or QR code. The link holds the whole ruleset.
 - **Import** a link, a GitHub or gist address, a file (drag and drop; 1.x files work) or pasted JSON.
 - **Follow** any GitHub repository with a `rulesets/index.json`.

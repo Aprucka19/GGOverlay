@@ -3,7 +3,8 @@ import { apply, newGame, tick, upsertPlayer } from '../../src/core/engine'
 import { describeSips } from '../../src/core/format'
 import { sanitizeRuleset } from '../../src/core/rulesets'
 import { decodeRuleset, encodeRuleset } from '../../src/core/share'
-import { rawUrl } from '../../src/app/sources'
+import { AI_PROMPT } from '../../src/app/aiPrompt'
+import { importText, rawUrl } from '../../src/app/sources'
 import legacyArray from './legacy-array.json'
 import legacy from './legacy-broforce.json'
 
@@ -104,6 +105,15 @@ describe('rulesets', () => {
     expect(rawUrl('https://github.com/a/b')).toBe('https://raw.githubusercontent.com/a/b/HEAD/rulesets/index.json')
     expect(rawUrl('https://github.com/a/b/blob/main/x.json')).toBe('https://raw.githubusercontent.com/a/b/main/x.json')
     expect(() => rawUrl('http://example.com/x.json')).toThrow()
+  })
+
+  it('reads a chatbot reply, using the example the prompt gives', async () => {
+    const block = AI_PROMPT.match(/```json[\s\S]*?```/)![0]
+    const r = await importText(`Here you go!\n\n${block}\n\nHave fun {everyone}.`)
+    expect(r.name).toBe('Kart Chaos')
+    expect(r.rules.map((x) => x.type)).toEqual(['one', 'others', 'all', 'pace'])
+    expect((await importText(`Sure: ${block.slice(7, -3)} Enjoy.`)).rules).toHaveLength(4)
+    await expect(importText('```json\n{ "rules": [, }\n```')).rejects.toThrow('formatting mistake')
   })
 
   it('words large penalties as drinks', () => {
