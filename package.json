@@ -48,7 +48,7 @@
         "dmg"
       ],
       "icon": "build/icon.png",
-      "identity": null
+      "identity": "-", "hardenedRuntime": false
     }
   },
   "dependencies": {

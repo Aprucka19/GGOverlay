@@ -20,6 +20,8 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 - **Windows:** open the latest [CI run](https://github.com/Aprucka19/GGOverlay/actions/workflows/ci.yml),
   download the `GGOverlay-Windows` artifact and run the Setup (or Portable) `.exe`.
   It is not code-signed, so SmartScreen asks: *More info → Run anyway*.
+- **macOS:** `npm install && npm run dist:mac`, then open the `.dmg` in `release/` and drag GGOverlay to Applications.
+  In the hotkeys below, use `⌘` in place of `Ctrl`.
 - **Phone or browser:** <https://aprucka19.github.io/GGOverlay/> (once GitHub Pages is enabled for this repository).
 
 ## In-game overlay (desktop app)

@@ -53,6 +53,7 @@ function createOverlay() {
     fullscreenable: false,
     focusable: false,
     show: false,
+    ...(process.platform === 'darwin' && { type: 'panel' }),
     webPreferences,
   })
   lockDown(overlay)
