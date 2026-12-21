@@ -4,6 +4,8 @@ export interface Desktop {
   setOverlay(visible: boolean): void
   overlayVisible(): Promise<boolean>
   setInteractive(on: boolean): void
+  quit(): void
+  onOverlayChange(cb: (visible: boolean) => void): () => void
   /** Where the overlay's boxes are, so wiggling over them can wake it. */
   setHitAreas(areas: { rects: { x: number; y: number; width: number; height: number }[]; wiggle: boolean }): void
   onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover') => void): () => void

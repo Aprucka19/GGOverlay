@@ -125,6 +125,7 @@ export function Overlay() {
             <div class="row">
               <button onClick={() => act({ type: 'finish' })}>🏁 Finish drink</button>
               <button class="primary" onClick={() => go('locked')}>Lock</button>
+              <button onClick={() => desktop?.setOverlay(false)}>Hide overlay</button>
             </div>
             <ul class="recent">
               {recent.map((e) => (

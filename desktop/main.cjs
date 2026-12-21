@@ -107,7 +107,7 @@ function followCursor() {
 
 function setOverlay(visible) {
   if (visible && !overlay) createOverlay()
-  else if (!visible && overlay) overlay.close()
+  else if (!visible && overlay) overlay.destroy()
   updateTray()
 }
 
@@ -143,13 +143,14 @@ function toggleHidden() {
 }
 
 function updateTray() {
+  if (main && !main.isDestroyed()) main.webContents.send('overlay:changed', !!overlay)
   tray?.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open GGOverlay', click: () => main?.show() },
       { label: 'Overlay', type: 'checkbox', checked: !!overlay, click: (item) => setOverlay(item.checked) },
       { label: 'Unlock overlay', enabled: !!overlay, click: () => command('toggle') },
       { type: 'separator' },
-      { label: 'Quit', click: () => app.quit() },
+      { label: 'Quit GGOverlay', click: () => app.quit() },
     ]),
   )
 }
@@ -172,6 +173,7 @@ else {
     for (const [keys, run] of Object.entries(shortcuts))
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
+    ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)
     ipcMain.on('overlay:hit', (e, next) => e.sender === overlay?.webContents && (hit = next))

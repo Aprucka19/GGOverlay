@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { CODE_LENGTH, normalizeCode, prettyCode } from '../../net/crypto'
 import { hostGame, joinGame, resumeGame, useApp } from '../controller'
+import { desktop } from '../desktop'
 import { builtIn } from '../sources'
 import { loadLastRoom, loadLibrary, loadProfile, saveProfile } from '../store'
 import { Modifier } from './Modifier'
@@ -66,6 +67,7 @@ export function Home({ invite, openLibrary }: { invite: string; openLibrary: () 
       </section>
 
       <button class="wide" onClick={openLibrary}>📚 Rulesets</button>
+      {desktop && <button class="wide ghost" onClick={() => desktop!.quit()}>Quit GGOverlay</button>}
     </div>
   )
 }

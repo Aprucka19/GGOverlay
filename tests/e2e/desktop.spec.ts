@@ -77,3 +77,33 @@ test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', a
   await expect(overlay.locator('.panel .rules')).toHaveCount(0, { timeout: 5000 })
   await app.close()
 })
+
+test('the overlay closes with the game or from itself, and Quit exits', async () => {
+  const app = await _electron.launch({
+    args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`],
+    env: { ...process.env, GG_ALLOW_MULTIPLE: '1' },
+  })
+  const main = await app.firstWindow()
+  await main.getByLabel('Your name').fill('Quinn')
+  await main.getByRole('button', { name: 'Host game' }).click()
+  const openOverlay = async () => {
+    const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
+    await expect(overlay.locator('.scores li')).toContainText(['Quinn'])
+    return overlay
+  }
+
+  // Hidden from the overlay's own button: the main window notices.
+  const first = await openOverlay()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
+  })
+  await Promise.all([first.waitForEvent('close'), first.getByRole('button', { name: 'Hide overlay' }).click()])
+
+  // Leaving the game takes the overlay with it.
+  const second = await openOverlay()
+  await main.getByRole('button', { name: 'Leave' }).click()
+  await Promise.all([second.waitForEvent('close'), main.getByRole('button', { name: 'Step away' }).click()])
+  expect(app.windows()).toHaveLength(1)
+
+  await Promise.all([app.waitForEvent('close'), main.getByRole('button', { name: 'Quit GGOverlay' }).click()])
+})

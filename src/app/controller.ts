@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { Action, GameEvent, Ruleset } from '../core/types'
 import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
+import { desktop } from './desktop'
 import { createSession, type Session, type SessionView } from '../net/session'
 import { loadLastRoom, loadProfile, loadSettings, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
 
@@ -64,7 +65,7 @@ export function updateSettings(patch: Partial<Settings>) {
 }
 
 async function start(code: string, host: Parameters<typeof createSession>[0]['host']) {
-  await leave()
+  await disconnect()
   const keys = await deriveRoom(code)
   const { relays } = state.settings
   let savedRev = -1
@@ -81,6 +82,8 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
         savedRev = rev
         saveLastRoom(view.ended ? null : { code, snap: view.isHost ? view.snap! : undefined, at: Date.now() })
       }
+      // Nothing to show once the game is over.
+      if (view.ended) desktop?.setOverlay(false)
       set({ view })
     },
   })
@@ -96,6 +99,11 @@ export function resumeGame() {
 export const takeOver = () => session?.takeOver()
 
 export async function leave(end = false) {
+  desktop?.setOverlay(false)
+  await disconnect(end)
+}
+
+async function disconnect(end = false) {
   const old = session
   session = null
   if (old) {

@@ -60,7 +60,11 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
   const snap = app.view?.snap
   useSecondTick()
   useWakeLock()
-  useEffect(() => void desktop?.overlayVisible().then(setOverlayOn), [])
+  useEffect(() => {
+    void desktop?.overlayVisible().then(setOverlayOn)
+    // It can also be closed from the tray or from the overlay itself.
+    return desktop?.onOverlayChange(setOverlayOn)
+  }, [])
 
   useNewEvents(snap?.game.log, (event) => {
     const sips = event.sips[app.meId]
@@ -89,7 +93,6 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
   const hostLost = app.view && !app.view.isHost && snap && app.view.hostSilentMs > HOST_LOST_MS
   const toggleOverlay = () => {
     desktop!.setOverlay(!overlayOn)
-    setOverlayOn(!overlayOn)
   }
 
   return (
@@ -231,6 +234,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           ) : (
             <button class="primary" onClick={() => void leave()}>Leave</button>
           )}
+          {desktop && <button onClick={() => desktop!.quit()}>Quit GGOverlay</button>}
         </Sheet>
       )}
     </div>
