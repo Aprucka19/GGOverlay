@@ -34,7 +34,7 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon-win.png"
     },
     "nsis": {
       "artifactName": "GGOverlay-Setup-${version}.${ext}",
@@ -48,7 +48,8 @@
         "dmg"
       ],
       "icon": "build/icon.png",
-      "identity": "-", "hardenedRuntime": false
+      "identity": "-",
+      "hardenedRuntime": false
     }
   },
   "dependencies": {
