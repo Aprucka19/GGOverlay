@@ -37,6 +37,16 @@ sleep when you move away. Games that lock the cursor need the keys.
 Asleep, the overlay lets every click through to the game. Use **borderless or windowed** mode:
 exclusive fullscreen covers every overlay of this kind.
 
+## Soundboard
+
+**🔊 Sounds** (or the speaker button on an awake overlay) plays a clip for everyone in the lobby. Add your own
+mp3, ogg or wav files up to 8 seconds and 512 KB; friends receive a clip the first time it is played.
+
+To build a Discord server's soundboard into the app: create a bot at
+<https://discord.com/developers/applications>, invite it to the server, then run
+`DISCORD_BOT_TOKEN=… node scripts/import-discord-sounds.mjs` and rebuild. The imported clips in
+`src/sounds/pack/` are git-ignored, so they are not published with the source.
+
 ## Rulesets
 
 - **Make** one in the app (Rulesets → New).

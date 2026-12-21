@@ -68,6 +68,9 @@ test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', a
     await overlay.waitForTimeout(80)
   }
 
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
+  await expect(overlay.locator('.panel.side')).toBeVisible()
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
   await overlay.getByRole('button', { name: /The team fails/ }).click()
   await expect(overlay.locator('.recent')).toContainText('Team wipe')
   await overlay.locator('.recent').getByRole('button', { name: 'Undo' }).click()

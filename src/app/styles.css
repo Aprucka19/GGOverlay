@@ -119,6 +119,10 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .panel .player b { font-size: 1.3rem; }
 .panel .rules { grid-template-columns: 1fr; gap: 4px; }
 .panel button { min-height: 34px; padding: 4px 10px; }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.clips button { width: 100%; text-align: left; }
+.panel.side { width: 320px; }
+.panel.side .clips { grid-template-columns: 1fr 1fr; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
 .palette button { width: 100%; text-align: left; }
 .feed { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(560px, 80vw); text-align: center; pointer-events: none; }

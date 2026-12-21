@@ -7,6 +7,7 @@ import { desktop } from '../app/desktop'
 import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
+import { ClipGrid } from '../app/screens/Soundboard'
 
 /** hover: woken by the mouse. unlocked and palette: opened with a hotkey. */
 type Mode = 'locked' | 'hover' | 'unlocked' | 'palette'
@@ -19,8 +20,10 @@ export function Overlay() {
   const [mine, setMine] = useState<{ sips: number; message: string; seq: number } | null>(null)
   const snap = app.view?.snap
   const s = app.settings
+  const [sounds, setSounds] = useState(false)
   useSecondTick()
 
+  const awake = mode !== 'locked'
   const go = (next: Mode) => {
     setMode(next)
     desktop?.setInteractive(next !== 'locked')
@@ -63,7 +66,6 @@ export function Overlay() {
     sent.current = json
   }
   useEffect(report)
-  const awake = mode !== 'locked'
   const recent = snap?.game.log.slice(-3).reverse() ?? []
   const undo = (seq: number) => act({ type: 'undo', seq })
   const undoable = (e: GameEvent) => !e.undone && Object.keys(e.sips).length > 0 && !snap?.game.log.find((x) => x.seq === e.seq)?.undone
@@ -100,6 +102,11 @@ export function Overlay() {
         >
           <b>🍺 {app.code ? prettyCode(app.code) : 'GGOverlay'}</b>
           <Timer app={app} />
+          {snap && awake && (
+            <button class={sounds ? 'primary' : ''} aria-label="Soundboard" aria-expanded={sounds} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSounds(!sounds)}>
+              🔊
+            </button>
+          )}
         </header>
         {!snap && <p class="muted">{app.code ? status(app).text : 'Host or join a game in the main window.'}</p>}
         {snap && status(app).bad && <p class="status bad">{status(app).text}</p>}
@@ -139,6 +146,16 @@ export function Overlay() {
         )}
         {snap && mode === 'palette' && <Palette rules={snap.game.ruleset.rules} players={snap.game.players} close={() => go('locked')} />}
       </div>
+
+      {snap && awake && sounds && (
+        <div
+          class="panel side"
+          data-hit
+          style={{ [right ? 'right' : 'left']: `${s.offsetX + 300 * s.scale + 8}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px` }}
+        >
+          <ClipGrid />
+        </div>
+      )}
 
       <div class={`feed ${bottom ? 'top' : ''}`}>
         {toasts.map((t) => (

@@ -96,3 +96,17 @@ test('turn a chatbot reply into a ruleset', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Golf' })).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('upload a sound and play it from the board', async ({ page }) => {
+  await enter(page, 'Sol')
+  await page.getByRole('button', { name: 'Host game' }).click()
+  await page.getByRole('button', { name: /Sounds/ }).click()
+  // A tenth of a second of silence as a WAV.
+  const wav = Buffer.alloc(844)
+  wav.write('RIFF', 0); wav.writeUInt32LE(836, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28)
+  wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(800, 40); wav.fill(128, 44)
+  await page.getByLabel(/Add clips/).setInputFiles({ name: 'boing.wav', mimeType: 'audio/wav', buffer: wav })
+  await page.getByRole('button', { name: /boing/ }).click()
+  expect(errors).toEqual([])
+})

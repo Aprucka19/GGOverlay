@@ -3,6 +3,7 @@ import type { Action, GameEvent, Ruleset } from '../core/types'
 import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
 import { desktop } from './desktop'
+import { getClip, playClip, saveClip } from '../sounds/clips'
 import { createSession, type Session, type SessionView } from '../net/session'
 import { loadLastRoom, loadProfile, loadSettings, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
 
@@ -14,7 +15,9 @@ export interface AppState {
   settings: Settings
 }
 
-type Message = { to: 'overlay'; state: AppState } | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true }
+type Message =
+  | { to: 'overlay'; state: AppState }
+  | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true; sound?: string }
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 const channel = new BroadcastChannel('ggoverlay-' + (new URLSearchParams(location.search).get('profile') ?? 'me'))
@@ -37,6 +40,7 @@ channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.action) act(data.action)
     if (data.settings) updateSettings(data.settings)
     if (data.hello) set({})
+    if (data.sound) void playSound(data.sound)
   }
 }
 if (isOverlay) channel.postMessage({ to: 'main', hello: true } satisfies Message)
@@ -57,6 +61,12 @@ export function act(action: Action) {
   session?.act(action)
 }
 
+export async function playSound(id: string) {
+  if (isOverlay) return channel.postMessage({ to: 'main', sound: id } satisfies Message)
+  const clip = await getClip(id)
+  if (clip) session?.playSound(clip)
+}
+
 export function updateSettings(patch: Partial<Settings>) {
   if (isOverlay) return channel.postMessage({ to: 'main', settings: patch } satisfies Message)
   const settings = { ...state.settings, ...patch }
@@ -74,6 +84,7 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
     keys,
     host,
     profile: loadProfile(),
+    sounds: { get: getClip, save: saveClip, play: (clip) => playClip(clip, state.settings.soundboard) },
     connect: (onData, onStatus) => connectRelays(relays, keys.topic, onData, onStatus),
     onChange(view) {
       // Remember the room so a refresh or crash can pick up where it left off.

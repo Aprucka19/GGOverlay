@@ -57,6 +57,8 @@ export interface Settings {
   accent: string
   compact: boolean
   sound: boolean
+  /** Soundboard volume, 0 to 1. */
+  soundboard: number
   /** Wake the overlay by shaking the mouse over it. */
   wiggle: boolean
   relays: string[]
@@ -73,6 +75,7 @@ export const defaults: Settings = {
   accent: '#ffb020',
   compact: false,
   sound: true,
+  soundboard: 0.7,
   wiggle: true,
   relays: DEFAULT_RELAYS,
   sources: [],

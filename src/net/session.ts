@@ -1,6 +1,7 @@
 import { apply, newGame, tick, upsertPlayer } from '../core/engine'
 import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Action, GameState, Ruleset } from '../core/types'
+import { MAX_BASE64, makeClip, type Clip } from '../sounds/clips'
 import type { RoomKeys } from './crypto'
 import type { Transport } from './relay'
 
@@ -34,7 +35,22 @@ type Wire = { from: string } & (
   | { t: 'state'; snap: Snapshot }
   | { t: 'beat'; epoch: number; rev: number; online: string[] }
   | { t: 'end' }
+  | { t: 'sound'; id: string }
+  | { t: 'want'; id: string; of: string }
+  | { t: 'chunk'; id: string; i: number; n: number; data: string; name: string; emoji: string; mime: string }
 )
+
+/** Relays cap message size, so clips travel in pieces, spaced out to stay within rate limits. */
+const CHUNK = 20_000
+const CHUNK_GAP_MS = 120
+/** How often one device may trigger a sound. */
+export const SOUND_GAP_MS = 1500
+
+export interface SoundHooks {
+  get(id: string): Promise<Clip | undefined>
+  save(clip: Clip): Promise<void>
+  play(clip: Clip): void
+}
 
 export interface SessionView {
   isHost: boolean
@@ -59,6 +75,7 @@ export interface SessionOptions {
   /** Present when hosting: either a fresh game or a saved snapshot to resume. */
   host?: { ruleset: Ruleset } | { resume: Snapshot }
   onChange: (view: SessionView) => void
+  sounds?: SoundHooks
   now?: () => number
 }
 
@@ -85,6 +102,52 @@ export function createSession(opts: SessionOptions) {
       snap = { game: newGame(opts.host.ruleset, now()), epoch: 1, rev: 0, hostDevice: device, online: [], done: [] }
     }
     snap = { ...snap, game: upsertPlayer(snap.game, profile.id, profile.name, profile.modifier) }
+  }
+
+  const lastSound = new Map<string, number>()
+  const incoming = new Map<string, { parts: string[]; got: number; play: boolean }>()
+  const serving = new Set<string>()
+
+  async function sendClip(id: string) {
+    const clip = await opts.sounds?.get(id)
+    if (!clip || serving.has(id)) return
+    serving.add(id)
+    const n = Math.ceil(clip.data.length / CHUNK)
+    for (let i = 0; i < n && !closed; i++) {
+      const { name, emoji, mime } = clip
+      await send({ t: 'chunk', id, i, n, data: clip.data.slice(i * CHUNK, (i + 1) * CHUNK), name, emoji, mime })
+      await new Promise((r) => setTimeout(r, CHUNK_GAP_MS))
+    }
+    serving.delete(id)
+  }
+
+  /** Soundboard traffic goes straight between devices; the host plays no special part. */
+  async function handleSound(msg: Wire) {
+    const sounds = opts.sounds
+    if (!sounds) return
+    if (msg.t === 'sound') {
+      if (now() - (lastSound.get(msg.from) ?? -Infinity) < SOUND_GAP_MS) return
+      lastSound.set(msg.from, now())
+      const clip = await sounds.get(msg.id)
+      if (clip) return sounds.play(clip)
+      // Not on this device yet: fetch it from whoever played it.
+      incoming.set(msg.id, { parts: [], got: 0, play: true })
+      send({ t: 'want', id: msg.id, of: msg.from })
+    } else if (msg.t === 'want' && msg.of === device) {
+      await sendClip(msg.id)
+    } else if (msg.t === 'chunk') {
+      const entry = incoming.get(msg.id)
+      const max = Math.ceil(MAX_BASE64 / CHUNK)
+      if (!entry || !(msg.n <= max && msg.i >= 0 && msg.i < msg.n) || typeof msg.data !== 'string') return
+      if (entry.parts[msg.i] === undefined) entry.got++
+      entry.parts[msg.i] = msg.data.slice(0, CHUNK)
+      if (entry.got < msg.n) return
+      incoming.delete(msg.id)
+      const clip = await makeClip({ name: msg.name, emoji: msg.emoji, mime: msg.mime, data: entry.parts.join('') })
+      if (clip.id !== msg.id) return
+      await sounds.save(clip)
+      if (entry.play) sounds.play(clip)
+    }
   }
 
   const view = (): SessionView => ({
@@ -143,6 +206,7 @@ export function createSession(opts: SessionOptions) {
 
   function handle(msg: Wire) {
     if (msg.from === device) return
+    if (msg.t === 'sound' || msg.t === 'want' || msg.t === 'chunk') return void handleSound(msg).catch(() => {})
     if (isHost) {
       if (msg.t === 'hello') {
         lastSeen.set(msg.player.id, now())
@@ -259,6 +323,13 @@ export function createSession(opts: SessionOptions) {
         send({ t: 'act', id, playerId: profile.id, action })
         emit()
       }
+    },
+    /** Play a clip for everyone in the room, including this device. */
+    playSound(clip: Clip) {
+      if (now() - (lastSound.get(device) ?? -Infinity) < SOUND_GAP_MS) return
+      lastSound.set(device, now())
+      opts.sounds?.play(clip)
+      send({ t: 'sound', id: clip.id })
     },
     /** Become host using the last snapshot, for when the host is gone. */
     takeOver() {

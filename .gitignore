@@ -5,3 +5,5 @@ test-results/
 playwright-report/
 .DS_Store
 .claude/
+# The soundboard pack stays off the public repository unless deliberately added.
+src/sounds/pack/

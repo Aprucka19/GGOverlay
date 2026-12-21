@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sanitizeRuleset } from '../../src/core/rulesets'
 import { deriveRoom, newRoomCode, type RoomKeys } from '../../src/net/crypto'
+import { makeClip, type Clip } from '../../src/sounds/clips'
 import { createSession, type Session, type SessionOptions } from '../../src/net/session'
 
 const rules = sanitizeRuleset({ name: 'T', rules: [{ id: 'all', type: 'all', trigger: 'wipe', sips: 3 }] })
@@ -112,6 +113,30 @@ describe('session', () => {
     await host.close(true)
     await run()
     expect(guest.view().ended).toBe(true)
+  })
+})
+
+describe('soundboard', () => {
+  it('sends a clip to a friend who does not have it, then plays it', async () => {
+    vi.useRealTimers()
+    const net = hub()
+    const clip = await makeClip({ name: 'Horn', emoji: '📯', mime: 'audio/mpeg', data: 'QUJD'.repeat(15_000) })
+    const device = (name: string, have: Clip[], host?: SessionOptions['host']) => {
+      const played: string[] = []
+      const saved = new Map(have.map((c) => [c.id, c]))
+      const sounds = { get: async (id: string) => saved.get(id), save: async (c: Clip) => void saved.set(c.id, c), play: (c: Clip) => void played.push(c.name) }
+      const session = createSession({ keys, connect: net.connect, host, sounds, profile: { id: name, name, modifier: 1 }, onChange: () => {} })
+      return { session, played, saved }
+    }
+    const ann = device('Ann', [clip], { ruleset: rules })
+    const bo = device('Bo', [])
+    await new Promise((r) => setTimeout(r, 50))
+    ann.session.playSound(clip)
+    ann.session.playSound(clip) // too soon: ignored
+    await vi.waitFor(() => expect(bo.played).toEqual(['Horn']), { timeout: 3000 })
+    expect(ann.played).toEqual(['Horn'])
+    expect(bo.saved.get(clip.id)!.data).toBe(clip.data)
+    await Promise.all([ann.session.close(), bo.session.close()])
   })
 })
 

@@ -14,6 +14,7 @@ import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
 import { Modifier } from './Modifier'
 import { OverlaySettings } from './OverlaySettings'
+import { Soundboard } from './Soundboard'
 
 const HOST_LOST_MS = 20_000
 
@@ -53,7 +54,7 @@ function useWakeLock() {
 
 export function Game({ edit, library }: { edit: (d: Draft) => void; library: () => void }) {
   const app = useApp()
-  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave'>('')
+  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave' | 'sounds'>('')
   const [alert, setAlert] = useState<{ event: GameEvent; sips: number } | null>(null)
   const [toast, setToast] = useState<GameEvent | null>(null)
   const [overlayOn, setOverlayOn] = useState(false)
@@ -123,6 +124,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           <Board app={app} />
           <div class="row actions">
             <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>
+            <button onClick={() => setSheet('sounds')}>🔊 Sounds</button>
             <button onClick={() => setSheet('me')}>👤 Me</button>
             <button onClick={() => setSheet('rules')}>📚 Rules</button>
             {desktop && <button class={overlayOn ? 'primary' : ''} onClick={toggleOverlay}>🖥️ Overlay {overlayOn ? 'on' : 'off'}</button>}
@@ -175,6 +177,11 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
             <Qr text={remote} />
             <CopyButton text={remote} label="Copy remote link" />
           </details>
+        </Sheet>
+      )}
+      {sheet === 'sounds' && (
+        <Sheet title="Sounds" onClose={() => setSheet('')}>
+          <Soundboard />
         </Sheet>
       )}
       {sheet === 'me' && me && <MeSheet name={me.name} modifier={me.modifier} close={() => setSheet('')} />}
