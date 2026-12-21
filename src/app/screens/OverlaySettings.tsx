@@ -32,6 +32,13 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
       <label class="check">
         <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
       </label>
+      <label class="check">
+        <input type="checkbox" checked={s.wiggle} onChange={(e) => change({ wiggle: e.currentTarget.checked })} /> Wiggle the mouse over the overlay to use it
+      </label>
+      <p class="muted">
+        Wiggle over the panel, click what you need, then move away and it goes back to sleep. Games that
+        lock the cursor (most shooters) need the keys instead.
+      </p>
       <p class="muted">
         In game: <kbd>{mod}K</kbd> quick rules, <kbd>{mod}G</kbd> unlock to click and drag, <kbd>{mod}H</kbd> hide.
         Run your game in borderless or windowed mode; exclusive fullscreen covers all overlays.

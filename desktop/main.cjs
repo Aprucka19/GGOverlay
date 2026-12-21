@@ -1,5 +1,6 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell } = require('electron')
 const path = require('node:path')
+const { createSummoner } = require('./summon.cjs')
 
 const page = path.join(__dirname, '..', 'dist', 'index.html')
 const icon = path.join(__dirname, '..', 'dist', 'icon.png')
@@ -11,6 +12,11 @@ let tray = null
 let interactive = false
 let keepOnTop = null
 let quitting = false
+let hovering = false // woken by the mouse
+let accepting = false
+let hit = { rects: [], wiggle: true }
+let watchCursor = null
+const summoner = createSummoner()
 
 const webPreferences = { preload, contextIsolation: true, sandbox: true, backgroundThrottling: false }
 
@@ -52,6 +58,7 @@ function createOverlay() {
     hasShadow: false,
     fullscreenable: false,
     focusable: false,
+    acceptFirstMouse: true,
     show: false,
     ...(process.platform === 'darwin' && { type: 'panel' }),
     webPreferences,
@@ -66,10 +73,36 @@ function createOverlay() {
     overlay = null
     interactive = false
     clearInterval(keepOnTop)
+    clearInterval(watchCursor)
+    hovering = false
+    hit = { rects: [], wiggle: true }
     updateTray()
   })
   // Some games push themselves above everything when they gain focus.
   keepOnTop = setInterval(() => overlay?.isVisible() && overlay.moveTop(), 3000)
+  accepting = false
+  summoner.sleep()
+  watchCursor = setInterval(followCursor, 30)
+}
+
+function accept(on) {
+  if (accepting === on) return
+  accepting = on
+  overlay.setIgnoreMouseEvents(!on)
+}
+
+/** Wiggling over the overlay wakes it without taking keyboard focus from the game. */
+function followCursor() {
+  if (!overlay || interactive || !overlay.isVisible()) return
+  if (!hit.wiggle && !hovering) return
+  const cursor = screen.getCursorScreenPoint()
+  const origin = overlay.getContentBounds()
+  const state = summoner.step({ x: cursor.x - origin.x, y: cursor.y - origin.y }, Date.now(), hit.rects)
+  accept(state.accept)
+  if (state.awake !== hovering) {
+    hovering = state.awake
+    overlay.webContents.send('overlay:command', hovering ? 'hover' : 'passive')
+  }
 }
 
 function setOverlay(visible) {
@@ -81,6 +114,9 @@ function setOverlay(visible) {
 function setInteractive(on) {
   if (!overlay) return
   interactive = on
+  hovering = false
+  summoner.sleep()
+  accepting = on
   overlay.setIgnoreMouseEvents(!on)
   overlay.setFocusable(on)
   if (on) {
@@ -138,6 +174,7 @@ else {
 
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)
+    ipcMain.on('overlay:hit', (e, next) => e.sender === overlay?.webContents && (hit = next))
     ipcMain.on('overlay:interactive', (e, on) => e.sender === overlay?.webContents && setInteractive(on))
   })
   app.on('before-quit', () => (quitting = true))

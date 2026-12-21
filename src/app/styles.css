@@ -105,7 +105,7 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 /* Overlay window: transparent, everything floats. */
 html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .hud { position: fixed; inset: 0; user-select: none; }
-.hud:not(.locked) { background: rgb(0 0 0 / .25); }
+.hud.unlocked, .hud.palette { background: rgb(0 0 0 / .25); }
 .panel { position: absolute; width: 300px; max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgb(14 16 22 / .92); border: 1px solid var(--line); border-radius: 14px; }
 .hud:not(.locked) .panel { border-color: var(--accent); }
 .panel > * { flex-shrink: 0; }
@@ -122,6 +122,12 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
 .palette button { width: 100%; text-align: left; }
 .feed { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(560px, 80vw); text-align: center; pointer-events: none; }
+.feed .toast { pointer-events: auto; }
+.recent li { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 3px 0; font-size: .85rem; }
+.recent li.undone span { text-decoration: line-through; color: var(--muted); }
+.hint { text-align: center; }
+.splash > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.splash button { pointer-events: auto; text-shadow: none; }
 .feed.top { bottom: auto; top: 8%; }
 .splash { position: absolute; left: 0; right: 0; top: 28%; display: flex; flex-direction: column; align-items: center; pointer-events: none; text-align: center; text-shadow: 0 2px 12px #000, 0 0 4px #000; font-size: 1.5rem; animation: rise .25s ease-out; }
 .splash strong { font-size: 4.5rem; line-height: 1.05; color: var(--accent); }

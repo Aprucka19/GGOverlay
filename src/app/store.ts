@@ -57,6 +57,8 @@ export interface Settings {
   accent: string
   compact: boolean
   sound: boolean
+  /** Wake the overlay by shaking the mouse over it. */
+  wiggle: boolean
   relays: string[]
   /** Extra ruleset sources: URLs of an index.json or GitHub repositories. */
   sources: string[]
@@ -71,6 +73,7 @@ export const defaults: Settings = {
   accent: '#ffb020',
   compact: false,
   sound: true,
+  wiggle: true,
   relays: DEFAULT_RELAYS,
   sources: [],
 }

@@ -26,13 +26,17 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 
 ## In-game overlay (desktop app)
 
+**Wiggle the mouse over the panel** to wake it: click a rule, then a player, or undo a recent call.
+Only the panel and popups catch clicks, so everything else still reaches the game, and it goes back to
+sleep when you move away. Games that lock the cursor need the keys.
+
 | Keys | What it does |
 | --- | --- |
 | `Ctrl+Shift+K` | Quick rules: a number for the rule, a number for the player |
 | `Ctrl+Shift+G` | Unlock to click, and drag the panel by its header |
 | `Ctrl+Shift+H` | Hide or show |
 
-Locked, the overlay lets every click through to the game. Use **borderless or windowed** mode:
+Asleep, the overlay lets every click through to the game. Use **borderless or windowed** mode:
 exclusive fullscreen covers every overlay of this kind.
 
 ## Rulesets

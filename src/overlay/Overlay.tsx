@@ -8,7 +8,8 @@ import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
 
-type Mode = 'locked' | 'unlocked' | 'palette'
+/** hover: woken by the mouse. unlocked and palette: opened with a hotkey. */
+type Mode = 'locked' | 'hover' | 'unlocked' | 'palette'
 
 /** The in-game HUD. Locked, it ignores the mouse so clicks go to the game. */
 export function Overlay() {
@@ -27,7 +28,9 @@ export function Overlay() {
   useEffect(
     () =>
       desktop?.onCommand((cmd) => {
-        if (cmd === 'passive') go('locked')
+        // The main process already handles the mouse for these two.
+        if (cmd === 'hover') setMode((m) => (m === 'locked' ? 'hover' : m))
+        else if (cmd === 'passive') setMode('locked')
         else if (cmd === 'palette') go('palette')
         else go('unlocked')
       }),
@@ -47,6 +50,24 @@ export function Overlay() {
     }
   })
 
+  // Tell the main process where the boxes are whenever they move.
+  const sent = useRef('')
+  const report = () => {
+    const rects = [...document.querySelectorAll('[data-hit]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
+    })
+    const areas = { rects, wiggle: s.wiggle }
+    const json = JSON.stringify(areas)
+    if (json !== sent.current) desktop?.setHitAreas(areas)
+    sent.current = json
+  }
+  useEffect(report)
+  const awake = mode !== 'locked'
+  const recent = snap?.game.log.slice(-3).reverse() ?? []
+  const undo = (seq: number) => act({ type: 'undo', seq })
+  const undoable = (e: GameEvent) => !e.undone && Object.keys(e.sips).length > 0 && !snap?.game.log.find((x) => x.seq === e.seq)?.undone
+
   // Drag the panel by its header while unlocked; position is kept relative to the chosen corner.
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const right = s.corner.endsWith('r')
@@ -60,7 +81,7 @@ export function Overlay() {
 
   return (
     <div class={`hud ${mode}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
-      <div class={`panel ${bottom ? 'bottom' : ''}`} style={{ ...position, opacity: mode === 'locked' ? s.opacity : 1 }}>
+      <div class={`panel ${bottom ? 'bottom' : ''}`} data-hit style={{ ...position, opacity: mode === 'locked' ? s.opacity : 1 }}>
         <header
           onPointerDown={(e) => {
             if (mode === 'locked') return
@@ -98,25 +119,43 @@ export function Overlay() {
             {snap.game.ruleset.rules.map((r) => <li>{RULE_KIND[r.type].icon} {r.trigger}</li>)}
           </ul>
         )}
-        {snap && mode === 'unlocked' && (
+        {snap && (mode === 'unlocked' || mode === 'hover') && (
           <>
             <Board app={app} compact />
             <div class="row">
               <button onClick={() => act({ type: 'finish' })}>🏁 Finish drink</button>
               <button class="primary" onClick={() => go('locked')}>Lock</button>
             </div>
+            <ul class="recent">
+              {recent.map((e) => (
+                <li key={e.seq} class={e.undone ? 'undone' : ''}>
+                  <span>{e.message}</span>
+                  {undoable(e) && <button onClick={() => undo(e.seq)}>Undo</button>}
+                </li>
+              ))}
+            </ul>
           </>
         )}
+        {snap && mode === 'locked' && s.wiggle && desktop && <small class="hint">Wiggle here to use</small>}
         {snap && mode === 'palette' && <Palette rules={snap.game.ruleset.rules} players={snap.game.players} close={() => go('locked')} />}
       </div>
 
       <div class={`feed ${bottom ? 'top' : ''}`}>
-        {toasts.map((t) => <div key={t.seq} class="toast">{t.message}</div>)}
+        {toasts.map((t) => (
+          <div key={t.seq} class="toast" data-hit>
+            <span>{t.message}</span>
+            {awake && undoable(t) && <button onClick={() => undo(t.seq)}>Undo</button>}
+            {awake && <button class="ghost" aria-label="Dismiss" onClick={() => setToasts((all) => all.filter((x) => x.seq !== t.seq))}>✕</button>}
+          </div>
+        ))}
       </div>
       {mine && (
         <div class="splash" key={mine.seq}>
-          <strong>{describeSips(mine.sips)}</strong>
-          <span>{mine.message}</span>
+          <div data-hit>
+            <strong>{describeSips(mine.sips)}</strong>
+            <span>{mine.message}</span>
+            {awake && <button class="primary" onClick={() => setMine(null)}>Got it</button>}
+          </div>
         </div>
       )}
     </div>

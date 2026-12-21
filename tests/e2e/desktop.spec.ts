@@ -41,3 +41,38 @@ test('desktop app hosts a game and drives the overlay', async () => {
   expect(errors).toEqual([])
   await app.close()
 })
+
+test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', async () => {
+  const app = await _electron.launch({
+    args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`],
+    env: { ...process.env, GG_ALLOW_MULTIPLE: '1' },
+  })
+  const main = await app.firstWindow()
+  await main.getByLabel('Your name').fill('Wig')
+  await main.getByRole('button', { name: 'Host game' }).click()
+  const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
+  await expect(overlay.getByText('Wiggle here to use')).toBeVisible()
+  const box = (await overlay.locator('.panel').boundingBox())!
+
+  // Stand in for the real mouse: the main process only ever asks where the cursor is.
+  const moveCursor = (x: number, y: number) =>
+    app.evaluate(({ screen, BrowserWindow }, p) => {
+      const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('view=overlay'))!
+      const o = w.getContentBounds()
+      screen.getCursorScreenPoint = () => ({ x: o.x + p.x, y: o.y + p.y })
+    }, { x, y })
+  const middle = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + 40) }
+  for (let i = 0; i < 8; i++) {
+    await moveCursor(middle.x + (i % 2 ? 60 : -60), middle.y)
+    await overlay.waitForTimeout(80)
+  }
+
+  await overlay.getByRole('button', { name: /The team fails/ }).click()
+  await expect(overlay.locator('.recent')).toContainText('Team wipe')
+  await overlay.locator('.recent').getByRole('button', { name: 'Undo' }).click()
+  await expect(overlay.locator('.recent li').last()).toHaveClass(/undone/)
+
+  await moveCursor(20, 600)
+  await expect(overlay.getByText('Wiggle here to use')).toBeVisible({ timeout: 5000 })
+  await app.close()
+})
