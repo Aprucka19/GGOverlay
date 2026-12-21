@@ -33,7 +33,7 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
         <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
       </label>
       <p class="muted">
-        In game: <kbd>{mod}Space</kbd> quick rules, <kbd>{mod}G</kbd> unlock to click and drag, <kbd>{mod}H</kbd> hide.
+        In game: <kbd>{mod}K</kbd> quick rules, <kbd>{mod}G</kbd> unlock to click and drag, <kbd>{mod}H</kbd> hide.
         Run your game in borderless or windowed mode; exclusive fullscreen covers all overlays.
       </p>
     </div>

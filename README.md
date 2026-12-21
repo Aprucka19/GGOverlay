@@ -28,7 +28,7 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 
 | Keys | What it does |
 | --- | --- |
-| `Ctrl+Shift+Space` | Quick rules: a number for the rule, a number for the player |
+| `Ctrl+Shift+K` | Quick rules: a number for the rule, a number for the player |
 | `Ctrl+Shift+G` | Unlock to click, and drag the panel by its header |
 | `Ctrl+Shift+H` | Hide or show |
 

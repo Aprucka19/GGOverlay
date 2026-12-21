@@ -129,7 +129,7 @@ else {
     updateTray()
 
     const shortcuts = {
-      'CommandOrControl+Shift+Space': () => command('palette'),
+      'CommandOrControl+Shift+K': () => command('palette'),
       'CommandOrControl+Shift+G': () => command('toggle'),
       'CommandOrControl+Shift+H': toggleHidden,
     }
