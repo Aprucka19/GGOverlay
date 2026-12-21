@@ -1,0 +1,93 @@
+import { newId, sanitizeRuleset } from '../core/rulesets'
+import type { Ruleset } from '../core/types'
+import { DEFAULT_RELAYS } from '../net/relay'
+import type { Profile, Snapshot } from '../net/session'
+
+const params = new URLSearchParams(location.search)
+/** `?profile=x` keeps separate data, to try several players in one browser. */
+const PREFIX = `gg.${params.get('profile') ?? 'me'}.`
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(PREFIX + key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+const write = (key: string, value: unknown) => localStorage.setItem(PREFIX + key, JSON.stringify(value))
+
+export function loadProfile(): Profile {
+  const saved = read<Profile | null>('profile', null)
+  if (saved?.id) return saved
+  const fresh = { id: newId() + newId(), name: '', modifier: 1 }
+  write('profile', fresh)
+  return fresh
+}
+export const saveProfile = (p: Profile) => write('profile', p)
+
+export interface Stored {
+  id: string
+  ruleset: Ruleset
+}
+export const loadLibrary = () =>
+  read<Stored[]>('library', []).flatMap((s) => {
+    try {
+      return [{ id: s.id, ruleset: sanitizeRuleset(s.ruleset) }]
+    } catch {
+      return []
+    }
+  })
+export function saveToLibrary(ruleset: Ruleset, id?: string): string {
+  const list = loadLibrary()
+  // Saving a set with the same name replaces it, so pulling an update does not pile up copies.
+  const existing = list.find((s) => s.id === id) ?? (id ? undefined : list.find((s) => s.ruleset.name === ruleset.name))
+  const key = existing?.id ?? id ?? newId()
+  write('library', [{ id: key, ruleset }, ...list.filter((s) => s.id !== key)])
+  return key
+}
+export const removeFromLibrary = (id: string) => write('library', loadLibrary().filter((s) => s.id !== id))
+
+export interface Settings {
+  corner: 'tl' | 'tr' | 'bl' | 'br'
+  offsetX: number
+  offsetY: number
+  scale: number
+  opacity: number
+  accent: string
+  compact: boolean
+  sound: boolean
+  relays: string[]
+  /** Extra ruleset sources: URLs of an index.json or GitHub repositories. */
+  sources: string[]
+}
+const relayOverride = params.get('relays')?.split(',')
+export const defaults: Settings = {
+  corner: 'tr',
+  offsetX: 16,
+  offsetY: 16,
+  scale: 1,
+  opacity: 0.85,
+  accent: '#ffb020',
+  compact: false,
+  sound: true,
+  relays: DEFAULT_RELAYS,
+  sources: [],
+}
+export const loadSettings = (): Settings => {
+  const s = { ...defaults, ...read<Partial<Settings>>('settings', {}) }
+  return relayOverride ? { ...s, relays: relayOverride } : s
+}
+export const saveSettings = (s: Settings) => write('settings', s)
+
+export interface LastRoom {
+  code: string
+  /** Set when we were hosting, so the game can be resumed with its scores. */
+  snap?: Snapshot
+  at: number
+}
+export const loadLastRoom = () => {
+  const room = read<LastRoom | null>('room', null)
+  return room && Date.now() - room.at < 12 * 3600_000 ? room : null
+}
+export const saveLastRoom = (room: LastRoom | null) => write('room', room)

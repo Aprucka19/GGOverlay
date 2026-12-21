@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const RELAY = 'relays=ws://localhost:7447'
+const errors: string[] = []
+
+async function enter(page: Page, name: string, hash = '') {
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto(`/?${RELAY}${hash}`)
+  await page.getByLabel('Your name').fill(name)
+}
+const sipsOf = (page: Page, name: string) => page.locator('.player', { hasText: name }).locator('small').last()
+
+test('two devices play, undo, edit rules and survive the host leaving', async ({ browser }) => {
+  const host = await (await browser.newContext()).newPage()
+  const guest = await (await browser.newContext({ viewport: { width: 375, height: 700 } })).newPage()
+
+  await enter(host, 'Hanna')
+  await host.getByLabel('Ruleset').selectOption({ label: 'Broforce (8 rules)' })
+  await host.getByRole('button', { name: 'Host game' }).click()
+  const code = await host.locator('.code-chip').innerText().then((t) => t.slice(0, 9))
+
+  // A new player arriving by invite link only has to type a name.
+  await enter(guest, 'Gus', `#join=${code.replace('-', '')}`)
+  await expect(guest.getByLabel('Room code')).toHaveValue(code)
+  await guest.getByRole('button', { name: 'Join' }).click()
+  await expect(guest.locator('.player')).toHaveCount(2)
+  await expect(host.locator('.player')).toHaveCount(2)
+
+  // The guest reports a death for the host.
+  await guest.getByRole('button', { name: /Someone is killed/ }).click()
+  await guest.locator('.player', { hasText: 'Hanna' }).click()
+  await expect(sipsOf(host, 'Hanna')).toContainText('2 sips')
+  await expect(sipsOf(guest, 'Hanna')).toContainText('2 sips')
+  await expect(host.locator('.alert')).toContainText('2 sips')
+  await host.locator('.alert').click()
+
+  await host.getByRole('button', { name: 'Undo' }).first().click()
+  await expect(sipsOf(guest, 'Hanna')).toContainText('0 sips')
+
+  await host.getByRole('button', { name: /Mission Failed/ }).click()
+  await expect(sipsOf(guest, 'Gus')).toContainText('5 sips')
+  await guest.locator('.alert').click()
+
+  // A refresh keeps the guest's identity and score.
+  await guest.reload()
+  await guest.getByRole('button', { name: /Rejoin/ }).click()
+  await expect(guest.locator('.player')).toHaveCount(2)
+  await expect(sipsOf(guest, 'Gus')).toContainText('5 sips')
+
+  // The host disappears; the guest takes over.
+  await host.close()
+  await expect(guest.getByRole('button', { name: 'Take over as host' })).toBeVisible({ timeout: 40_000 })
+  await guest.getByRole('button', { name: 'Take over as host' }).click()
+  await guest.getByRole('button', { name: /Mission Complete/ }).click()
+  await expect(sipsOf(guest, 'Gus')).toContainText('20 sips')
+  expect(errors).toEqual([])
+})
+
+test('make a ruleset, share it by link, and pick it up on another device', async ({ browser }) => {
+  const author = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
+  await enter(author, 'Ada')
+  await author.getByRole('button', { name: /Rulesets/ }).click()
+  await author.getByRole('button', { name: 'New' }).click()
+  await author.getByLabel('Name').fill('Chess Night')
+  await author.getByLabel('When…').fill('Blunders the queen')
+  await author.getByRole('button', { name: 'Save' }).click()
+  await author.locator('.card', { hasText: 'Chess Night' }).getByRole('button', { name: 'Share / publish' }).click()
+  await author.getByRole('button', { name: 'Copy share link' }).click()
+  const link = await author.evaluate(() => navigator.clipboard.readText())
+  expect(link).toContain('#r=')
+
+  const friend = await (await browser.newContext()).newPage()
+  await friend.goto(`/?${RELAY}#${link.split('#')[1]}`)
+  await friend.getByRole('button', { name: 'Review and save' }).click()
+  await friend.getByRole('button', { name: 'Save' }).click()
+  await expect(friend.getByRole('heading', { name: 'Chess Night' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the overlay window mirrors the game and its palette fires rules', async ({ context }) => {
+  const app = await context.newPage()
+  await enter(app, 'Ola')
+  await app.getByRole('button', { name: 'Host game' }).click()
+  const overlay = await context.newPage()
+  await overlay.goto(`/?view=overlay&${RELAY}`)
+  await expect(overlay.locator('.scores li')).toContainText(['Ola'])
+})

@@ -1,0 +1,71 @@
+{
+  "name": "ggoverlay",
+  "productName": "GGOverlay",
+  "version": "2.0.0",
+  "description": "Groggy Gaming Overlay: a drinking-game overlay and phone companion for playing games with friends",
+  "author": "Alex Prucka",
+  "homepage": "https://github.com/Aprucka19/GGOverlay",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "desktop": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never"
+  },
+  "build": {
+    "appId": "com.prucka.ggoverlay",
+    "productName": "GGOverlay",
+    "files": [
+      "desktop/**",
+      "dist/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "GGOverlay-Setup-${version}.${ext}",
+      "oneClick": true
+    },
+    "portable": {
+      "artifactName": "GGOverlay-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "identity": null
+    }
+  },
+  "dependencies": {
+    "nostr-tools": "^2.26.1",
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

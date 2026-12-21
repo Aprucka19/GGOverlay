@@ -1,0 +1,3 @@
+{ "name": "GGOverlay", "short_name": "GGOverlay", "start_url": "./", "display": "standalone",
+  "background_color": "#0e1016", "theme_color": "#0e1016",
+  "icons": [{ "src": "icon.png", "sizes": "1024x1024", "type": "image/png" }] }

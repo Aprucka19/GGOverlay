@@ -1,0 +1,261 @@
+import { useEffect, useState } from 'preact/hooks'
+import { describeSips } from '../../core/format'
+import { encodeRuleset } from '../../core/share'
+import type { GameEvent } from '../../core/types'
+import { prettyCode } from '../../net/crypto'
+import { act, leave, takeOver, updateSettings, useApp, useNewEvents, type AppState } from '../controller'
+import { desktop } from '../desktop'
+import { buzz, chime } from '../fx'
+import { webBase } from '../links'
+import { builtIn } from '../sources'
+import { loadLibrary, loadProfile, saveToLibrary } from '../store'
+import { CopyButton, Qr, Sheet } from '../ui'
+import { Board, Timer } from './Board'
+import type { Draft } from './Editor'
+import { Modifier } from './Modifier'
+import { OverlaySettings } from './OverlaySettings'
+
+const HOST_LOST_MS = 20_000
+
+export function status(app: AppState): { text: string; bad: boolean } {
+  const v = app.view
+  if (!v || v.relays.connected === 0) return { text: 'Connecting…', bad: true }
+  if (!v.snap) return { text: v.hostSilentMs > 8000 ? 'No answer yet. Check the code and that the host is open.' : 'Looking for the host…', bad: true }
+  if (!v.isHost && v.hostSilentMs > HOST_LOST_MS) return { text: 'Lost the host', bad: true }
+  if (v.problem) return { text: v.problem, bad: true }
+  if (v.pending) return { text: 'Sending…', bad: false }
+  return { text: v.isHost ? 'Hosting' : 'Connected', bad: false }
+}
+
+export function useSecondTick() {
+  const [, set] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => set((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+}
+
+/** Phones dim and sleep mid-game otherwise, which would stall a phone host. */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined
+    const request = () => {
+      if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => (lock = l), () => {})
+    }
+    request()
+    document.addEventListener('visibilitychange', request)
+    return () => {
+      document.removeEventListener('visibilitychange', request)
+      void lock?.release()
+    }
+  }, [])
+}
+
+export function Game({ edit, library }: { edit: (d: Draft) => void; library: () => void }) {
+  const app = useApp()
+  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave'>('')
+  const [alert, setAlert] = useState<{ event: GameEvent; sips: number } | null>(null)
+  const [toast, setToast] = useState<GameEvent | null>(null)
+  const [overlayOn, setOverlayOn] = useState(false)
+  const snap = app.view?.snap
+  useSecondTick()
+  useWakeLock()
+  useEffect(() => void desktop?.overlayVisible().then(setOverlayOn), [])
+
+  useNewEvents(snap?.game.log, (event) => {
+    const sips = event.sips[app.meId]
+    setToast(event)
+    if (sips && event.kind !== 'finish') {
+      setAlert({ event, sips })
+      if (app.settings.sound) chime()
+      buzz()
+    }
+  })
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 6000)
+    return () => clearTimeout(t)
+  }, [toast?.seq])
+  useEffect(() => {
+    if (!alert) return
+    const t = setTimeout(() => setAlert(null), 8000)
+    return () => clearTimeout(t)
+  }, [alert?.event.seq])
+
+  const s = status(app)
+  const me = snap?.game.players.find((p) => p.id === app.meId)
+  const invite = `${webBase()}#join=${app.code}`
+  const remote = `${invite}&p=${app.meId}&n=${encodeURIComponent(me?.name ?? '')}`
+  const hostLost = app.view && !app.view.isHost && snap && app.view.hostSilentMs > HOST_LOST_MS
+  const toggleOverlay = () => {
+    desktop!.setOverlay(!overlayOn)
+    setOverlayOn(!overlayOn)
+  }
+
+  return (
+    <div class="page game">
+      <header class="bar">
+        <button class="code-chip" onClick={() => setSheet('invite')}>
+          {prettyCode(app.code)} <small>Invite</small>
+        </button>
+        <div class="grow">
+          <Timer app={app} />
+          <div class={`status ${s.bad ? 'bad' : ''}`} role="status">
+            {s.text} · {app.view?.relays.connected ?? 0}/{app.view?.relays.total ?? 0} relays
+          </div>
+        </div>
+        <button onClick={() => setSheet('leave')}>Leave</button>
+      </header>
+
+      {hostLost && (
+        <div class="card warn">
+          <p>The host has gone quiet. Scores are safe on this device.</p>
+          <button class="primary" onClick={takeOver}>Take over as host</button>
+        </div>
+      )}
+
+      {snap ? (
+        <>
+          <h2 class="set-name">{snap.game.ruleset.name}</h2>
+          <Board app={app} />
+          <div class="row actions">
+            <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>
+            <button onClick={() => setSheet('me')}>👤 Me</button>
+            <button onClick={() => setSheet('rules')}>📚 Rules</button>
+            {desktop && <button class={overlayOn ? 'primary' : ''} onClick={toggleOverlay}>🖥️ Overlay {overlayOn ? 'on' : 'off'}</button>}
+            {desktop && <button onClick={() => setSheet('overlay')}>⚙️</button>}
+          </div>
+          <ul class="log">
+            {[...snap.game.log].reverse().map((e) => (
+              <li key={e.seq} class={e.undone ? 'undone' : ''}>
+                <span>{e.message}</span>
+                {!e.undone && Object.keys(e.sips).length > 0 && (
+                  <button class="ghost" onClick={() => act({ type: 'undo', seq: e.seq })}>Undo</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div class="card center">
+          <div class="spinner" />
+          <p>{s.text}</p>
+        </div>
+      )}
+
+      {toast && !alert && (
+        <div class="toast" role="alert">
+          <span>{toast.message}</span>
+          {Object.keys(toast.sips).length > 0 && <button onClick={() => (act({ type: 'undo', seq: toast.seq }), setToast(null))}>Undo</button>}
+        </div>
+      )}
+      {alert && (
+        <button class="alert" onClick={() => setAlert(null)}>
+          <span>You drink</span>
+          <strong>{describeSips(alert.sips)}</strong>
+          <span>{alert.event.message}</span>
+          <small>Tap to dismiss</small>
+        </button>
+      )}
+
+      {sheet === 'invite' && (
+        <Sheet title="Invite" onClose={() => setSheet('')}>
+          <p class="big-code">{prettyCode(app.code)}</p>
+          <Qr text={invite} />
+          <div class="row">
+            <CopyButton text={invite} label="Copy invite link" />
+            <CopyButton text={prettyCode(app.code)} label="Copy code" />
+          </div>
+          <details>
+            <summary>Use my phone as a remote</summary>
+            <p class="muted">Scan with your own phone to control <b>{me?.name}</b> without leaving your game.</p>
+            <Qr text={remote} />
+            <CopyButton text={remote} label="Copy remote link" />
+          </details>
+        </Sheet>
+      )}
+      {sheet === 'me' && me && <MeSheet name={me.name} modifier={me.modifier} close={() => setSheet('')} />}
+      {sheet === 'rules' && snap && (
+        <Sheet title="Rules" onClose={() => setSheet('')}>
+          <div class="row">
+            <button onClick={() => (saveToLibrary(snap.game.ruleset), setSheet(''))}>Save to my library</button>
+            <ShareRules app={app} />
+          </div>
+          {app.view?.isHost ? (
+            <>
+              <button onClick={() => (setSheet(''), edit({ ruleset: snap.game.ruleset, live: true }))}>✏️ Edit rules in play</button>
+              <label>
+                Switch ruleset
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const all = [...loadLibrary().map((x) => x.ruleset), ...builtIn]
+                    act({ type: 'ruleset', ruleset: all[Number(e.currentTarget.value)] })
+                    setSheet('')
+                  }}
+                >
+                  <option value="" disabled>Choose…</option>
+                  {[...loadLibrary().map((x) => x.ruleset), ...builtIn].map((r, i) => <option value={i}>{r.name}</option>)}
+                </select>
+              </label>
+              <button onClick={library}>Get more rulesets</button>
+              <button onClick={() => (act({ type: 'reset' }), setSheet(''))}>Reset all counts</button>
+              <h3>Remove players who have left</h3>
+              <ul class="plain">
+                {snap.game.players.filter((p) => !snap.online.includes(p.id)).map((p) => (
+                  <li class="row">
+                    <span class="grow">{p.name}</span>
+                    <button onClick={() => act({ type: 'remove', playerId: p.id })}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p class="muted">Only the host can change the rules in play.</p>
+          )}
+        </Sheet>
+      )}
+      {sheet === 'overlay' && (
+        <Sheet title="Overlay" onClose={() => setSheet('')}>
+          <OverlaySettings settings={app.settings} change={updateSettings} />
+        </Sheet>
+      )}
+      {sheet === 'leave' && (
+        <Sheet title="Leave game?" onClose={() => setSheet('')}>
+          {app.view?.isHost ? (
+            <>
+              <p>If you just step away, someone else can take over and you can resume later.</p>
+              <button class="primary" onClick={() => void leave()}>Step away</button>
+              <button class="danger" onClick={() => void leave(true)}>End game for everyone</button>
+            </>
+          ) : (
+            <button class="primary" onClick={() => void leave()}>Leave</button>
+          )}
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+function ShareRules({ app }: { app: AppState }) {
+  const [link, setLink] = useState('')
+  const ruleset = app.view!.snap!.game.ruleset
+  useEffect(() => void encodeRuleset(ruleset).then((h) => setLink(`${webBase()}#r=${h}`)), [ruleset])
+  return <CopyButton text={link} label="Copy share link" />
+}
+
+function MeSheet({ name, modifier, close }: { name: string; modifier: number; close: () => void }) {
+  const [draft, setDraft] = useState({ name, modifier })
+  return (
+    <Sheet title="Me" onClose={close}>
+      <label>
+        Name
+        <input value={draft.name} maxLength={24} onInput={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
+      </label>
+      <Modifier value={draft.modifier} onChange={(m) => setDraft({ ...draft, modifier: m })} />
+      <button class="primary" disabled={!draft.name.trim()} onClick={() => (act({ type: 'profile', ...draft, name: draft.name.trim() || loadProfile().name }), close())}>
+        Save
+      </button>
+    </Sheet>
+  )
+}

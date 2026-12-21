@@ -1,0 +1,66 @@
+{
+  "format": "ggoverlay/ruleset",
+  "version": 2,
+  "name": "Broforce",
+  "author": "Alex Prucka",
+  "description": "Run-and-gun chaos. Finishing a mission keeps everyone on pace.",
+  "pace": null,
+  "rules": [
+    {
+      "id": "r0",
+      "type": "one",
+      "trigger": "Someones Bro appears in a cutscene",
+      "message": "{player}'s chosen Bro appeared in a cutscene. {player} drinks {drink}.",
+      "sips": 1
+    },
+    {
+      "id": "r1",
+      "type": "all",
+      "trigger": "Everyone drinks on level completion",
+      "message": "Level completed! Everyone drinks {drink}.",
+      "sips": 1
+    },
+    {
+      "id": "r2",
+      "type": "others",
+      "trigger": "Someone Got Stranded by the Team",
+      "message": "{player} got stranded. Everyone Else drinks {drink}.",
+      "sips": 4
+    },
+    {
+      "id": "r3",
+      "type": "one",
+      "trigger": "Someone is killed",
+      "message": "{player} was killed by an enemy and drinks {drink}.",
+      "sips": 2
+    },
+    {
+      "id": "r4",
+      "type": "one",
+      "trigger": "Someone Team-Kills",
+      "message": "{player} accidentally killed a teammate and drinks {drink}.",
+      "sips": 5
+    },
+    {
+      "id": "r5",
+      "type": "all",
+      "trigger": "Mission Failed",
+      "message": "Mission failed! Everyone drinks {drink}.",
+      "sips": 5
+    },
+    {
+      "id": "r6",
+      "type": "all",
+      "trigger": "A new Bro is unlocked",
+      "message": "New Bro unlocked! Everyone drinks {drink}.",
+      "sips": 2
+    },
+    {
+      "id": "r7",
+      "type": "pace",
+      "trigger": "Mission Complete",
+      "message": "{player} drinks {drink} to keep pace!",
+      "sips": 20
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Community rulesets arrive as issues. Each is checked automatically; adding the
+# "accept-ruleset" label (maintainers only) commits it to the library.
+name: Ruleset submission
+on:
+  issues:
+    types: [opened, edited, labeled]
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  ruleset:
+    if: startsWith(github.event.issue.title, 'Ruleset:')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      ACCEPT: ${{ github.event.action == 'labeled' && github.event.label.name == 'accept-ruleset' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.repository.default_branch }}" }
+      - name: Check the submission
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          if ! node scripts/ruleset-from-issue.mjs > result.txt 2>&1; then
+            gh issue comment "$ISSUE" --body "I could not read that ruleset: $(tail -1 result.txt)"
+            exit 1
+          fi
+      - name: Report
+        if: env.ACCEPT != 'true' && github.event.action != 'labeled'
+        run: gh issue comment "$ISSUE" --body "This ruleset is valid. A maintainer can add the \`accept-ruleset\` label to publish it."
+      - name: Publish
+        if: env.ACCEPT == 'true'
+        run: |
+          node scripts/build-rulesets.mjs
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add rulesets
+          git commit -m "Add community ruleset from #$ISSUE"
+          git push
+          gh issue close "$ISSUE" --comment "Published to the community library. Thank you!"

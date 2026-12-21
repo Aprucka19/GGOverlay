@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'preact/hooks'
+import type { Action, GameEvent, Ruleset } from '../core/types'
+import { deriveRoom, newRoomCode } from '../net/crypto'
+import { connectRelays } from '../net/relay'
+import { createSession, type Session, type SessionView } from '../net/session'
+import { loadLastRoom, loadProfile, loadSettings, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
+
+/** What any window needs to draw the game. The overlay window receives it from the main window. */
+export interface AppState {
+  code: string
+  meId: string
+  view: SessionView | null
+  settings: Settings
+}
+
+type Message = { to: 'overlay'; state: AppState } | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true }
+
+const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
+const channel = new BroadcastChannel('ggoverlay-' + (new URLSearchParams(location.search).get('profile') ?? 'me'))
+
+let state: AppState = { code: '', meId: loadProfile().id, view: null, settings: loadSettings() }
+let session: Session | null = null
+const listeners = new Set<(s: AppState) => void>()
+
+function set(patch: Partial<AppState>) {
+  state = { ...state, ...patch }
+  listeners.forEach((l) => l(state))
+  if (!isOverlay) channel.postMessage({ to: 'overlay', state } satisfies Message)
+}
+
+channel.onmessage = ({ data }: MessageEvent<Message>) => {
+  if (isOverlay && data.to === 'overlay') {
+    state = data.state
+    listeners.forEach((l) => l(state))
+  } else if (!isOverlay && data.to === 'main') {
+    if (data.action) act(data.action)
+    if (data.settings) updateSettings(data.settings)
+    if (data.hello) set({})
+  }
+}
+if (isOverlay) channel.postMessage({ to: 'main', hello: true } satisfies Message)
+
+export function useApp(): AppState {
+  const [s, setS] = useState(state)
+  useEffect(() => {
+    listeners.add(setS)
+    setS(state)
+    return () => void listeners.delete(setS)
+  }, [])
+  return s
+}
+
+export function act(action: Action) {
+  if (isOverlay) return channel.postMessage({ to: 'main', action } satisfies Message)
+  if (action.type === 'profile') saveProfile({ ...loadProfile(), name: action.name, modifier: action.modifier })
+  session?.act(action)
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  if (isOverlay) return channel.postMessage({ to: 'main', settings: patch } satisfies Message)
+  const settings = { ...state.settings, ...patch }
+  saveSettings(settings)
+  set({ settings })
+}
+
+async function start(code: string, host: Parameters<typeof createSession>[0]['host']) {
+  await leave()
+  const keys = await deriveRoom(code)
+  const { relays } = state.settings
+  let savedRev = -1
+  set({ code, view: null })
+  session = createSession({
+    keys,
+    host,
+    profile: loadProfile(),
+    connect: (onData, onStatus) => connectRelays(relays, keys.topic, onData, onStatus),
+    onChange(view) {
+      // Remember the room so a refresh or crash can pick up where it left off.
+      const rev = view.snap?.rev ?? -1
+      if (rev !== savedRev || view.ended) {
+        savedRev = rev
+        saveLastRoom(view.ended ? null : { code, snap: view.isHost ? view.snap! : undefined, at: Date.now() })
+      }
+      set({ view })
+    },
+  })
+  set({ view: session.view() })
+}
+
+export const hostGame = (ruleset: Ruleset) => start(newRoomCode(), { ruleset })
+export const joinGame = (code: string) => start(code, undefined)
+export function resumeGame() {
+  const room = loadLastRoom()
+  if (room) return start(room.code, room.snap ? { resume: room.snap } : undefined)
+}
+export const takeOver = () => session?.takeOver()
+
+export async function leave(end = false) {
+  const old = session
+  session = null
+  if (old) {
+    if (end) saveLastRoom(null)
+    await old.close(end)
+  }
+  set({ code: '', view: null })
+}
+
+/** Calls back once for each event that happens after this window started watching. */
+export function useNewEvents(log: GameEvent[] | undefined, onEvent: (e: GameEvent) => void) {
+  const [seen] = useState<{ seq: number | null }>({ seq: null })
+  useEffect(() => {
+    if (!log) {
+      seen.seq = null
+      return
+    }
+    const last = log.at(-1)?.seq ?? 0
+    if (seen.seq !== null) log.filter((e) => e.seq > seen.seq!).forEach(onEvent)
+    seen.seq = last
+  }, [log?.at(-1)?.seq, !log])
+}

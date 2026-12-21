@@ -1,0 +1,30 @@
+[
+  {
+    "file": "anything-night.json",
+    "name": "Anything Night",
+    "author": "Alex Prucka",
+    "description": "A starter set that works with almost any game.",
+    "rules": 5
+  },
+  {
+    "file": "broforce.json",
+    "name": "Broforce",
+    "author": "Alex Prucka",
+    "description": "Run-and-gun chaos. Finishing a mission keeps everyone on pace.",
+    "rules": 8
+  },
+  {
+    "file": "racing-night.json",
+    "name": "Racing Night",
+    "author": "Alex Prucka",
+    "description": "For kart and arcade racers.",
+    "rules": 4
+  },
+  {
+    "file": "shooter-night.json",
+    "name": "Shooter Night",
+    "author": "Alex Prucka",
+    "description": "For team shooters: deaths, whiffs and clutches.",
+    "rules": 7
+  }
+]

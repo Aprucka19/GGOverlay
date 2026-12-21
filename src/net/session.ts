@@ -1,0 +1,282 @@
+import { apply, newGame, tick, upsertPlayer } from '../core/engine'
+import { newId, sanitizeRuleset } from '../core/rulesets'
+import type { Action, GameState, Ruleset } from '../core/types'
+import type { RoomKeys } from './crypto'
+import type { Transport } from './relay'
+
+/**
+ * One device in a room. The host owns the game state and is the only one that changes it;
+ * everyone else sends requests and receives whole snapshots, so nobody can drift out of sync.
+ */
+
+export interface Profile {
+  id: string
+  name: string
+  modifier: number
+}
+
+export interface Snapshot {
+  game: GameState
+  /** Bumped each time someone takes over hosting; the higher epoch wins. */
+  epoch: number
+  rev: number
+  hostDevice: string
+  /** Player ids heard from recently. */
+  online: string[]
+  /** Request ids the host has already handled. */
+  done: string[]
+}
+
+type Wire = { from: string } & (
+  | { t: 'hello'; player: Profile }
+  | { t: 'ping'; playerId: string }
+  | { t: 'act'; id: string; playerId: string; action: Action }
+  | { t: 'state'; snap: Snapshot }
+  | { t: 'beat'; epoch: number; rev: number; online: string[] }
+  | { t: 'end' }
+)
+
+export interface SessionView {
+  isHost: boolean
+  snap: Snapshot | null
+  relays: { connected: number; total: number }
+  /** Milliseconds since the host was last heard. */
+  hostSilentMs: number
+  pending: number
+  problem: string
+  ended: boolean
+}
+
+export const BEAT_MS = 6000
+export const OFFLINE_MS = 20_000
+const RETRY_MS = 2500
+const MAX_TRIES = 6
+
+export interface SessionOptions {
+  keys: RoomKeys
+  connect: (onData: (d: string) => void, onStatus: (c: number, t: number) => void) => Transport
+  profile: Profile
+  /** Present when hosting: either a fresh game or a saved snapshot to resume. */
+  host?: { ruleset: Ruleset } | { resume: Snapshot }
+  onChange: (view: SessionView) => void
+  now?: () => number
+}
+
+export function createSession(opts: SessionOptions) {
+  const now = opts.now ?? Date.now
+  const device = newId() + newId()
+  let profile = opts.profile
+  let snap: Snapshot | null = null
+  let isHost = !!opts.host
+  let relays = { connected: 0, total: 0 }
+  let lastHost = now()
+  let lastBeat = 0
+  let problem = ''
+  let ended = false
+  let closed = false
+  const lastSeen = new Map<string, number>()
+  const pending = new Map<string, { action: Action; at: number; tries: number }>()
+
+  if (opts.host) {
+    if ('resume' in opts.host) {
+      const old = opts.host.resume
+      snap = { ...old, epoch: old.epoch + 1, hostDevice: device }
+    } else {
+      snap = { game: newGame(opts.host.ruleset, now()), epoch: 1, rev: 0, hostDevice: device, online: [], done: [] }
+    }
+    snap = { ...snap, game: upsertPlayer(snap.game, profile.id, profile.name, profile.modifier) }
+  }
+
+  const view = (): SessionView => ({
+    isHost,
+    snap,
+    relays,
+    hostSilentMs: isHost ? 0 : now() - lastHost,
+    pending: pending.size,
+    problem,
+    ended,
+  })
+  const emit = () => !closed && opts.onChange(view())
+
+  // Sealing is async; chain so messages leave in the order they were made.
+  let queue: Promise<unknown> = Promise.resolve()
+  type Outgoing = Wire extends infer W ? (W extends Wire ? Omit<W, 'from'> : never) : never
+  function send(msg: Outgoing) {
+    queue = queue
+      .then(async () => transport.send(await opts.keys.seal({ ...msg, from: device })))
+      .catch((e) => console.warn('send failed', e))
+    return queue
+  }
+
+  function online(): string[] {
+    const cutoff = now() - OFFLINE_MS
+    const ids = new Set([profile.id])
+    for (const [id, at] of lastSeen) if (at > cutoff) ids.add(id)
+    return [...ids].sort()
+  }
+
+  /** Host only: adopt a new game state (if changed) and tell everyone. */
+  function publish(game: GameState, doneId?: string) {
+    snap = {
+      ...snap!,
+      game,
+      rev: snap!.rev + 1,
+      online: online(),
+      done: doneId ? [...snap!.done, doneId].slice(-40) : snap!.done,
+    }
+    send({ t: 'state', snap })
+    emit()
+  }
+
+  const outranks = (other: Snapshot) =>
+    other.epoch > snap!.epoch || (other.epoch === snap!.epoch && other.hostDevice > device)
+
+  // Browsers slow timers in background tabs but still deliver messages, so beats and
+  // pings are also sent in reply to each other.
+  function beat() {
+    if (now() - lastBeat < BEAT_MS) return
+    lastBeat = now()
+    if (!isHost) return void send({ t: 'ping', playerId: profile.id })
+    snap = { ...snap!, online: online() }
+    send({ t: 'beat', epoch: snap.epoch, rev: snap.rev, online: snap.online })
+  }
+
+  function handle(msg: Wire) {
+    if (msg.from === device) return
+    if (isHost) {
+      if (msg.t === 'hello') {
+        lastSeen.set(msg.player.id, now())
+        publish(upsertPlayer(snap!.game, msg.player.id, msg.player.name, msg.player.modifier))
+      } else if (msg.t === 'ping') {
+        lastSeen.set(msg.playerId, now())
+        beat()
+      } else if (msg.t === 'act') {
+        lastSeen.set(msg.playerId, now())
+        // A repeat means our reply was lost: answer again without applying twice.
+        if (snap!.done.includes(msg.id)) send({ t: 'state', snap: snap! })
+        else publish(apply(snap!.game, msg.playerId, msg.action, now()), msg.id)
+      } else if (msg.t === 'state' && outranks(msg.snap)) {
+        // Someone else took over while we were away.
+        isHost = false
+        snap = null
+        adopt(msg.snap)
+      }
+      return
+    }
+    if (msg.t === 'state') adopt(msg.snap)
+    else if (msg.t === 'beat' && snap) {
+      if (msg.epoch < snap.epoch) return
+      lastHost = now()
+      if (msg.epoch !== snap.epoch || msg.rev !== snap.rev) hello()
+      else snap = { ...snap, online: msg.online }
+      beat()
+      emit()
+    } else if (msg.t === 'end') {
+      ended = true
+      emit()
+    }
+  }
+
+  function adopt(next: Snapshot) {
+    if (snap && (next.epoch < snap.epoch || (next.epoch === snap.epoch && next.rev < snap.rev))) return
+    let game: GameState
+    try {
+      game = { ...next.game, ruleset: sanitizeRuleset(next.game.ruleset) }
+    } catch {
+      return
+    }
+    snap = { ...next, game }
+    lastHost = now()
+    ended = false
+    problem = ''
+    for (const id of next.done) pending.delete(id)
+    // Removed by the host, or the host restarted without us: ask to be let back in.
+    if (!game.players.some((p) => p.id === profile.id)) hello()
+    emit()
+  }
+
+  let lastHello = 0
+  function hello() {
+    if (now() - lastHello < 1500) return
+    lastHello = now()
+    send({ t: 'hello', player: profile })
+  }
+
+  const transport = opts.connect(
+    (data) => {
+      opts.keys
+        .open(data)
+        .then((msg) => !closed && handle(msg as Wire))
+        .catch(() => {
+          /* not for us, or tampered with */
+        })
+    },
+    (connected, total) => {
+      const first = relays.connected === 0 && connected > 0
+      relays = { connected, total }
+      if (first && !closed) {
+        if (isHost) publish(snap!.game)
+        else hello()
+      }
+      emit()
+    },
+  )
+
+  function heartbeat() {
+    if (closed) return
+    const t = now()
+    if (isHost) {
+      const game = tick(snap!.game, t)
+      if (game !== snap!.game) publish(game)
+      else beat()
+    } else {
+      if (!snap) hello()
+      else beat()
+      for (const [id, p] of pending) {
+        if (t - p.at < RETRY_MS) continue
+        if (p.tries >= MAX_TRIES) {
+          pending.delete(id)
+          problem = 'The host did not answer, so that did not count.'
+        } else {
+          pending.set(id, { ...p, at: t, tries: p.tries + 1 })
+          send({ t: 'act', id, playerId: profile.id, action: p.action })
+        }
+      }
+    }
+    emit()
+  }
+  const timer = setInterval(heartbeat, 1000)
+
+  return {
+    view,
+    act(action: Action) {
+      if (action.type === 'profile') profile = { ...profile, name: action.name, modifier: action.modifier }
+      problem = ''
+      if (isHost) publish(apply(snap!.game, profile.id, action, now()))
+      else {
+        const id = newId() + newId()
+        pending.set(id, { action, at: now(), tries: 1 })
+        send({ t: 'act', id, playerId: profile.id, action })
+        emit()
+      }
+    },
+    /** Become host using the last snapshot, for when the host is gone. */
+    takeOver() {
+      if (isHost || !snap) return
+      isHost = true
+      pending.clear()
+      snap = { ...snap, epoch: snap.epoch + 1, hostDevice: device }
+      publish(snap.game)
+    },
+    /** Leave; a host passing `end` tells everyone the game is over. */
+    async close(end = false) {
+      clearInterval(timer)
+      if (end && isHost) await send({ t: 'end' })
+      else await queue
+      closed = true
+      transport.close()
+    },
+  }
+}
+
+export type Session = ReturnType<typeof createSession>

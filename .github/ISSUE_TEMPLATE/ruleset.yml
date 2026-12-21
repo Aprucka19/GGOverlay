@@ -1,0 +1,12 @@
+name: Share a ruleset
+description: Publish a ruleset to the community library
+title: "Ruleset: "
+body:
+  - type: textarea
+    id: ruleset
+    attributes:
+      label: Ruleset JSON
+      description: In GGOverlay, "Publish to community library" fills this in for you.
+      render: json
+    validations:
+      required: true

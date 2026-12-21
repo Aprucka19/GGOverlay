@@ -1,0 +1,41 @@
+import { desktop } from '../desktop'
+import type { Settings } from '../store'
+
+export function OverlaySettings({ settings: s, change }: { settings: Settings; change: (p: Partial<Settings>) => void }) {
+  const mod = desktop?.platform === 'darwin' ? '⌘⇧' : 'Ctrl+Shift+'
+  return (
+    <div class="settings">
+      <label>
+        Corner
+        <select value={s.corner} onChange={(e) => change({ corner: e.currentTarget.value as Settings['corner'], offsetX: 16, offsetY: 16 })}>
+          <option value="tl">Top left</option>
+          <option value="tr">Top right</option>
+          <option value="bl">Bottom left</option>
+          <option value="br">Bottom right</option>
+        </select>
+      </label>
+      <label>
+        Size {Math.round(s.scale * 100)}%
+        <input type="range" min="0.6" max="1.8" step="0.05" value={s.scale} onInput={(e) => change({ scale: Number(e.currentTarget.value) })} />
+      </label>
+      <label>
+        Opacity {Math.round(s.opacity * 100)}%
+        <input type="range" min="0.2" max="1" step="0.05" value={s.opacity} onInput={(e) => change({ opacity: Number(e.currentTarget.value) })} />
+      </label>
+      <label>
+        Accent colour
+        <input type="color" value={s.accent} onInput={(e) => change({ accent: e.currentTarget.value })} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={s.compact} onChange={(e) => change({ compact: e.currentTarget.checked })} /> Scores only when locked
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
+      </label>
+      <p class="muted">
+        In game: <kbd>{mod}Space</kbd> quick rules, <kbd>{mod}G</kbd> unlock to click and drag, <kbd>{mod}H</kbd> hide.
+        Run your game in borderless or windowed mode; exclusive fullscreen covers all overlays.
+      </p>
+    </div>
+  )
+}
