@@ -1,3 +1,5 @@
+import serverSounds from './discord.json'
+
 /** Soundboard clips: the bundled pack plus anything uploaded or received, kept in IndexedDB. */
 export interface Clip {
   /** Hash of the audio, so the same sound is one clip everywhere and transfers can be verified. */
@@ -70,7 +72,38 @@ const builtIn = () =>
       const clip = await makeClip({ name: meta?.name ?? file.replace(/\.\w+$/, ''), emoji: meta?.emoji, mime, data })
       return { ...clip, builtIn: true }
     }),
-  ))
+  ).then(async (clips) => {
+    // Keep a copy on this device, so an update built without the pack does not take them away.
+    const clipStore = clips.length ? await store('readwrite') : null
+    await Promise.all(clips.map((c) => done(clipStore!.put(c))))
+    return clips
+  }))
+
+const FETCHED = 'gg-discord-sounds'
+
+/**
+ * Our Discord server's soundboard. The app holds only the list; each device downloads the audio from
+ * Discord once and keeps it. Anything that fails is tried again at the next start.
+ */
+export async function fetchServerSounds() {
+  const have: string[] = JSON.parse(localStorage.getItem(FETCHED) ?? '[]')
+  for (const { id, name, emoji } of serverSounds) {
+    if (have.includes(id)) continue
+    try {
+      const response = await fetch(`https://cdn.discordapp.com/soundboard-sounds/${id}`)
+      if (!response.ok) continue
+      const blob = await response.blob()
+      if (blob.size > MAX_BYTES) continue
+      const url = await dataUrl(blob)
+      const clip = await makeClip({ name, emoji, mime: blob.type, data: url.split(',')[1] })
+      await saveClip({ ...clip, builtIn: true })
+      have.push(id)
+      localStorage.setItem(FETCHED, JSON.stringify(have))
+    } catch {
+      // Offline, most likely.
+    }
+  }
+}
 
 export async function listClips(): Promise<Clip[]> {
   const [shipped, saved] = await Promise.all([builtIn(), store('readonly').then((s) => done<Clip[]>(s.getAll()))])
@@ -90,13 +123,16 @@ export async function removeClip(id: string) {
   changed()
 }
 
-export async function clipFromFile(file: File, name: string, emoji: string): Promise<Clip> {
-  if (file.size > MAX_BYTES) throw new Error(`Clips must be under ${MAX_BYTES / 1024} KB.`)
-  const url = await new Promise<string>((resolve) => {
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
-    reader.readAsDataURL(file)
+    reader.readAsDataURL(blob)
   })
+
+export async function clipFromFile(file: File, name: string, emoji: string): Promise<Clip> {
+  if (file.size > MAX_BYTES) throw new Error(`Clips must be under ${MAX_BYTES / 1024} KB.`)
+  const url = await dataUrl(file)
   const seconds = await new Promise<number>((resolve, reject) => {
     const audio = new Audio(url)
     audio.onloadedmetadata = () => resolve(audio.duration)

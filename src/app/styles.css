@@ -108,6 +108,7 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .hud.unlocked, .hud.palette { background: rgb(0 0 0 / .25); }
 .panel { position: absolute; width: 300px; max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgb(14 16 22 / .92); border: 1px solid var(--line); border-radius: 14px; }
 .hud:not(.locked) .panel { border-color: var(--accent); }
+.card.update { max-width: 480px; margin: 12px auto; border: 1px solid var(--accent); }
 .panel { overflow: visible; }
 .panel > * { flex-shrink: 0; }
 .panel > .body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }

@@ -9,6 +9,7 @@ import { Library } from './screens/Library'
 import { Editor, type Draft } from './screens/Editor'
 import { loadProfile, saveProfile } from './store'
 import { Sheet } from './ui'
+import { UpdateBanner } from './UpdateBanner'
 
 export type Page = { name: 'home' } | { name: 'library' } | { name: 'editor'; draft: Draft }
 
@@ -51,6 +52,7 @@ export function App() {
 
   return (
     <main>
+      <UpdateBanner />
       {screen}
       {app.view?.ended && (
         <Sheet title="Game over" onClose={() => void leave()}>

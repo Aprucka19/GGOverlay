@@ -14,3 +14,6 @@ The apps are not code-signed, which is why your computer warns you.
 
 To join a game: enter your name and the 8-letter room code from the host.
 No port forwarding or accounts needed.
+
+Updates: the app tells you when there is a new version. On Windows use the Setup
+installer (not Portable) if you want updates to install themselves.

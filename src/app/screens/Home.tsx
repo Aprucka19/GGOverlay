@@ -29,7 +29,7 @@ export function Home({ invite, openLibrary }: { invite: string; openLibrary: () 
       <div class="brand">
         <img src="./icon.png" alt="" />
         <h1>GGOverlay</h1>
-        <p class="muted">Groggy Gaming Overlay</p>
+        <p class="muted">Groggy Gaming Overlay · v{__APP_VERSION__}</p>
       </div>
 
       <section class="card">

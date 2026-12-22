@@ -20,6 +20,10 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 - **All installers in one zip** (Windows, Mac, Linux, with instructions): `npm run installers` saves it to
   your Downloads folder, or download `GGOverlay-All-Platforms` from the latest
   [CI run](https://github.com/Aprucka19/GGOverlay/actions/workflows/ci.yml). In the hotkeys below, Mac uses `⌘` for `Ctrl`.
+- **Releasing an update:** `npm run release` (or `npm run release minor`) bumps the version and pushes a tag;
+  GitHub builds and publishes it. Windows (Setup) and Linux install updates by themselves, Macs show an
+  "Update and reopen" button, and the portable .exe links to the download. Releases are public and carry no audio:
+  the app downloads the clips listed in `src/sounds/discord.json` from Discord the first time it runs.
 - **With your sound pack built in:** `npm run bundle` builds every installer on a Mac and zips them into Downloads.
 - **Phone or browser:** <https://aprucka19.github.io/GGOverlay/> (once GitHub Pages is enabled for this repository).
 

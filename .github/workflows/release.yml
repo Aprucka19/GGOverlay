@@ -1,0 +1,48 @@
+# Pushing a tag like v2.1.0 builds every installer and publishes it as a release, which is what
+# installed apps look at for updates. `npm run release` does the tagging.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, args: --linux }
+          - { os: windows-latest, args: --win }
+          - { os: macos-latest, args: --mac --arm64 --x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) throw new Error('tag does not match package.json')"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+            release/*.blockmap
+            release/latest*.yml
+          if-no-files-found: error
+
+  # One job publishes, so nobody sees a half-uploaded release.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-*, merge-multiple: true, path: all }
+      - run: gh release create "$GITHUB_REF_NAME" all/* --repo "$GITHUB_REPOSITORY" --title "GGOverlay $GITHUB_REF_NAME" --generate-notes --latest
+        env:
+          GH_TOKEN: ${{ github.token }}

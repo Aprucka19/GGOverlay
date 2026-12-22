@@ -26,6 +26,8 @@ export interface Snapshot {
   online: string[]
   /** Request ids the host has already handled. */
   done: string[]
+  /** App version of the host; missing from 2.0. */
+  version?: string
 }
 
 type Wire = { from: string } & (
@@ -61,6 +63,8 @@ export interface SessionView {
   pending: number
   problem: string
   ended: boolean
+  /** Set when this device and the host run different versions of the app. */
+  versionNote: string
 }
 
 export const BEAT_MS = 6000
@@ -76,6 +80,7 @@ export interface SessionOptions {
   host?: { ruleset: Ruleset } | { resume: Snapshot }
   onChange: (view: SessionView) => void
   sounds?: SoundHooks
+  version?: string
   now?: () => number
 }
 
@@ -158,7 +163,14 @@ export function createSession(opts: SessionOptions) {
     pending: pending.size,
     problem,
     ended,
+    versionNote: versionNote(),
   })
+  function versionNote() {
+    if (isHost || !snap || !opts.version) return ''
+    const order = opts.version.localeCompare(snap.version ?? '0', undefined, { numeric: true })
+    if (order < 0) return 'The host has a newer GGOverlay. Update yours.'
+    return order > 0 ? 'The host is on an older GGOverlay. Ask them to update.' : ''
+  }
   const emit = () => !closed && opts.onChange(view())
 
   // Sealing is async; chain so messages leave in the order they were made.
@@ -184,6 +196,7 @@ export function createSession(opts: SessionOptions) {
       ...snap!,
       game,
       rev: snap!.rev + 1,
+      version: opts.version,
       online: online(),
       done: doneId ? [...snap!.done, doneId].slice(-40) : snap!.done,
     }

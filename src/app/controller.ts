@@ -84,6 +84,7 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
     keys,
     host,
     profile: loadProfile(),
+    version: __APP_VERSION__,
     sounds: { get: getClip, save: saveClip, play: (clip) => playClip(clip, state.settings.soundboard) },
     connect: (onData, onStatus) => connectRelays(relays, keys.topic, onData, onStatus),
     onChange(view) {

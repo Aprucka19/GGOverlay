@@ -1,6 +1,7 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell } = require('electron')
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
+const updates = require('./updates.cjs')
 
 const page = path.join(__dirname, '..', 'dist', 'index.html')
 const icon = path.join(__dirname, '..', 'dist', 'icon.png')
@@ -75,7 +76,7 @@ function createOverlay() {
     clearInterval(keepOnTop)
     clearInterval(watchCursor)
     hovering = false
-    hit = { rects: [], wiggle: true }
+    hit = { rects: [], wiggle: true, hold: false }
     updateTray()
   })
   // Some games push themselves above everything when they gain focus.
@@ -152,6 +153,7 @@ function updateTray() {
       { label: 'Overlay', type: 'checkbox', checked: !!overlay, click: (item) => setOverlay(item.checked) },
       { label: 'Unlock overlay', enabled: !!overlay, click: () => command('toggle') },
       { type: 'separator' },
+      { label: 'Check for updates', click: () => (main?.show(), updates.check()) },
       { label: 'Quit GGOverlay', click: () => app.quit() },
     ]),
   )
@@ -166,6 +168,9 @@ else {
     tray.setToolTip('GGOverlay')
     tray.on('click', () => main?.show())
     updateTray()
+    updates.start((state) => main && !main.isDestroyed() && main.webContents.send('update:changed', state))
+    ipcMain.handle('update:current', () => updates.current())
+    ipcMain.on('update:apply', (e) => e.sender === main?.webContents && updates.apply())
 
     const shortcuts = {
       'CommandOrControl+Shift+K': () => command('palette'),

@@ -107,6 +107,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           <div class={`status ${s.bad ? 'bad' : ''}`} role="status">
             {s.text} · {app.view?.relays.connected ?? 0}/{app.view?.relays.total ?? 0} relays
           </div>
+          {app.view?.versionNote && <div class="status bad">{app.view.versionNote}</div>}
         </div>
         <button onClick={() => setSheet('leave')}>Leave</button>
       </header>

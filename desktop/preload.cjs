@@ -7,6 +7,13 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   setInteractive: (on) => ipcRenderer.send('overlay:interactive', !!on),
   setHitAreas: (areas) => ipcRenderer.send('overlay:hit', areas),
   quit: () => ipcRenderer.send('app:quit'),
+  currentUpdate: () => ipcRenderer.invoke('update:current'),
+  applyUpdate: () => ipcRenderer.send('update:apply'),
+  onUpdate(callback) {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('update:changed', listener)
+    return () => ipcRenderer.removeListener('update:changed', listener)
+  },
   onOverlayChange(callback) {
     const listener = (_event, visible) => callback(visible)
     ipcRenderer.on('overlay:changed', listener)
