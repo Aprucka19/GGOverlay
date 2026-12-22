@@ -109,6 +109,14 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
     await first.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 5 })
     await first.mouse.up()
   }
+  // However low it is put, the panel stays on screen so the corner can be reached.
+  const screenHeight = await first.evaluate(() => innerHeight)
+  await dragBy('.handle', 0, screenHeight / 2)
+  await expect.poll(async () => {
+    const corner = (await first.locator('.resize').boundingBox())!
+    return corner.y + corner.height <= screenHeight
+  }).toBe(true)
+  await dragBy('.handle', 0, -screenHeight)
   const before = (await panel.boundingBox())!
   await dragBy('.handle', -200, 100)
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBe(-200)
