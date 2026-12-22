@@ -20,6 +20,7 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 - **All installers in one zip** (Windows, Mac, Linux, with instructions): `npm run installers` saves it to
   your Downloads folder, or download `GGOverlay-All-Platforms` from the latest
   [CI run](https://github.com/Aprucka19/GGOverlay/actions/workflows/ci.yml). In the hotkeys below, Mac uses `⌘` for `Ctrl`.
+- **With your sound pack built in:** `npm run bundle` builds every installer on a Mac and zips them into Downloads.
 - **Phone or browser:** <https://aprucka19.github.io/GGOverlay/> (once GitHub Pages is enabled for this repository).
 
 ## In-game overlay (desktop app)
