@@ -1,0 +1,59 @@
+{
+  "format": "ggoverlay/ruleset",
+  "version": 2,
+  "name": "TFT",
+  "author": "Alex Prucka",
+  "description": "",
+  "pace": null,
+  "rules": [
+    {
+      "id": "r0",
+      "type": "one",
+      "trigger": "Lost Round",
+      "message": "{player} lost their round and drinks {drink}",
+      "sips": 1
+    },
+    {
+      "id": "r1",
+      "type": "one",
+      "trigger": "Lost round to a gg member",
+      "message": "{player} lost their dignity and drinks {drink}",
+      "sips": 2
+    },
+    {
+      "id": "r2",
+      "type": "one",
+      "trigger": "Went Bottom 4",
+      "message": "{player} is bad and drinks {drink}",
+      "sips": 4
+    },
+    {
+      "id": "r3",
+      "type": "others",
+      "trigger": "Won",
+      "message": "{player} won so everyone else drinks {drink}",
+      "sips": 2
+    },
+    {
+      "id": "r4",
+      "type": "others",
+      "trigger": "Got a 3 star 5 cost",
+      "message": "{player} built a god so everyone else drinks {drink}",
+      "sips": 5
+    },
+    {
+      "id": "r5",
+      "type": "all",
+      "trigger": "Everyone went bottom 4",
+      "message": "We suck at the game so everyone drinks {drink}",
+      "sips": 5
+    },
+    {
+      "id": "r6",
+      "type": "one",
+      "trigger": "Lost to neutrals",
+      "message": "{player} lost to neutrals so they must shotgun",
+      "sips": 20
+    }
+  ]
+}

@@ -3,8 +3,11 @@
   "version": 2,
   "name": "Broforce",
   "author": "Alex Prucka",
-  "description": "Run-and-gun chaos. Finishing a mission keeps everyone on pace.",
-  "pace": null,
+  "description": "",
+  "pace": {
+    "minutes": 30,
+    "sips": 20
+  },
   "rules": [
     {
       "id": "r0",

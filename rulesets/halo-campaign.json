@@ -1,0 +1,45 @@
+{
+  "format": "ggoverlay/ruleset",
+  "version": 2,
+  "name": "Halo Campaign",
+  "author": "Alex Prucka",
+  "description": "",
+  "pace": null,
+  "rules": [
+    {
+      "id": "r0",
+      "type": "one",
+      "trigger": "If you die, you drink. Period.",
+      "message": "{player} died and drinks {drink}",
+      "sips": 1
+    },
+    {
+      "id": "r1",
+      "type": "pace",
+      "trigger": "Mission Complete",
+      "message": "{player} drinks {drink} to keep up with Mission Pace",
+      "sips": 20
+    },
+    {
+      "id": "r2",
+      "type": "all",
+      "trigger": "Everyone Died 3 Times",
+      "message": "Time to Shotgun!",
+      "sips": 20
+    },
+    {
+      "id": "r3",
+      "type": "one",
+      "trigger": "A Maggot is Complaining",
+      "message": "Johnson fired the ring at {player} for complaining. {player} drinks {drink}.",
+      "sips": 5
+    },
+    {
+      "id": "r4",
+      "type": "others",
+      "trigger": "Someone Got An Assasination",
+      "message": "{player} has skill. Drink {drink}",
+      "sips": 1
+    }
+  ]
+}

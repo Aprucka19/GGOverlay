@@ -29,10 +29,10 @@ test('desktop app hosts a game and drives the overlay', async () => {
     w.webContents.send('overlay:command', 'palette')
   })
   await expect(overlay.getByText('What happened?')).toBeVisible()
-  await overlay.keyboard.press('4') // Anything Night: "The team fails"
-  await expect(overlay.locator('.scores b')).toHaveText('0.2')
-  await expect(overlay.locator('.splash')).toContainText('3 sips')
-  await expect(main.locator('.player small').last()).toContainText('3 sips')
+  await overlay.keyboard.press('6') // Broforce: "Mission Failed"
+  await expect(overlay.locator('.scores b')).toHaveText('0.3')
+  await expect(overlay.locator('.splash')).toContainText('5 sips')
+  await expect(main.locator('.player small').last()).toContainText('5 sips')
 
   if (process.env.SHOTS) {
     await overlay.screenshot({ path: `${process.env.SHOTS}/overlay.png`, omitBackground: true })
@@ -71,8 +71,8 @@ test('wiggling the mouse wakes the overlay, and moving away puts it to sleep', a
   await overlay.getByRole('button', { name: 'Soundboard' }).click()
   await expect(overlay.locator('.panel.side')).toBeVisible()
   await overlay.getByRole('button', { name: 'Soundboard' }).click()
-  await overlay.getByRole('button', { name: /The team fails/ }).click()
-  await expect(overlay.locator('.recent')).toContainText('Team wipe')
+  await overlay.getByRole('button', { name: /Mission Failed/ }).click()
+  await expect(overlay.locator('.recent')).toContainText('Mission failed')
   await overlay.locator('.recent').getByRole('button', { name: 'Undo' }).click()
   await expect(overlay.locator('.recent li').last()).toHaveClass(/undone/)
 
