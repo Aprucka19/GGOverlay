@@ -108,9 +108,19 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .hud.unlocked, .hud.palette { background: rgb(0 0 0 / .25); }
 .panel { position: absolute; width: 300px; max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgb(14 16 22 / .92); border: 1px solid var(--line); border-radius: 14px; }
 .hud:not(.locked) .panel { border-color: var(--accent); }
+.panel { overflow: visible; }
 .panel > * { flex-shrink: 0; }
+.panel > .body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.body > * { flex-shrink: 0; }
+.handle { align-self: center; width: 72px; height: 16px; margin: -6px 0; cursor: move; touch-action: none; position: relative; }
+.handle::after { content: ''; position: absolute; inset: 5px 12px; border-radius: 3px; background: var(--muted); }
+.handle:hover::after { background: var(--accent); }
+.resize { position: absolute; width: 20px; height: 20px; touch-action: none; border: 0 solid var(--accent); }
+.resize.sw { left: -2px; bottom: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 14px; cursor: nesw-resize; }
+.resize.se { right: -2px; bottom: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 14px; cursor: nwse-resize; }
+.resize.nw { left: -2px; top: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 14px; cursor: nwse-resize; }
+.resize.ne { right: -2px; top: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 14px; cursor: nesw-resize; }
 .panel header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hud:not(.locked) .panel header { cursor: move; touch-action: none; }
 .panel .timer { font-size: 1rem; }
 .panel .timer small { display: none; }
 .scores li { display: flex; justify-content: space-between; border-left: 4px solid var(--who); padding: 0 8px; margin: 2px 0; font-size: 1.05rem; }

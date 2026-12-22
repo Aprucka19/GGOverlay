@@ -60,7 +60,7 @@ export function Overlay() {
       const r = el.getBoundingClientRect()
       return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
     })
-    const areas = { rects, wiggle: s.wiggle }
+    const areas = { rects, wiggle: s.wiggle, hold: !!dragging.current }
     const json = JSON.stringify(areas)
     if (json !== sent.current) desktop?.setHitAreas(areas)
     sent.current = json
@@ -70,8 +70,7 @@ export function Overlay() {
   const undo = (seq: number) => act({ type: 'undo', seq })
   const undoable = (e: GameEvent) => !e.undone && Object.keys(e.sips).length > 0 && !snap?.game.log.find((x) => x.seq === e.seq)?.undone
 
-  // Drag the panel by its header while unlocked; position is kept relative to the chosen corner.
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  // Offsets are measured from the chosen corner, so the drag direction depends on which one it is.
   const right = s.corner.endsWith('r')
   const bottom = s.corner.startsWith('b')
   const position = {
@@ -81,25 +80,52 @@ export function Overlay() {
     transform: `scale(${s.scale})`,
   }
 
+  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+  const dragging = useRef<((dx: number, dy: number) => void) | null>(null)
+  const start = useRef({ x: 0, y: 0 })
+  /** Pointer handlers for a grip; `begin` captures the starting values and returns what a movement does. */
+  const grip = (begin: (panel: HTMLElement) => (dx: number, dy: number) => void) => {
+    const end = () => {
+      dragging.current = null
+      report()
+    }
+    return {
+      onPointerDown(e: PointerEvent) {
+        const el = e.currentTarget as HTMLElement
+        el.setPointerCapture(e.pointerId)
+        start.current = { x: e.clientX, y: e.clientY }
+        dragging.current = begin(el.closest('.panel') as HTMLElement)
+        report()
+      },
+      onPointerMove: (e: PointerEvent) => dragging.current?.(e.clientX - start.current.x, e.clientY - start.current.y),
+      onPointerUp: end,
+      onPointerCancel: end,
+    }
+  }
+  const move = grip(() => {
+    const { offsetX, offsetY } = s
+    return (dx, dy) =>
+      updateSettings({
+        offsetX: clamp(offsetX + dx * (right ? -1 : 1), 0, innerWidth - 80),
+        offsetY: clamp(offsetY + dy * (bottom ? -1 : 1), 0, innerHeight - 60),
+      })
+  })
+  const resize = grip((panel) => {
+    const width = s.width
+    const height = panel.offsetHeight
+    return (dx, dy) =>
+      updateSettings({
+        width: clamp(Math.round(width + (dx / s.scale) * (right ? -1 : 1)), 220, 640),
+        height: clamp(Math.round(height + (dy / s.scale) * (bottom ? -1 : 1)), 140, Math.round((innerHeight - 40) / s.scale)),
+      })
+  })
+
   return (
     <div class={`hud ${mode}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
-      <div class={`panel ${bottom ? 'bottom' : ''}`} data-hit style={{ ...position, opacity: mode === 'locked' ? s.opacity : 1 }}>
-        <header
-          onPointerDown={(e) => {
-            if (mode === 'locked') return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            drag.current = { x: e.clientX, y: e.clientY, ox: s.offsetX, oy: s.offsetY }
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current
-            if (!d) return
-            updateSettings({
-              offsetX: Math.max(0, d.ox + (e.clientX - d.x) * (right ? -1 : 1)),
-              offsetY: Math.max(0, d.oy + (e.clientY - d.y) * (bottom ? -1 : 1)),
-            })
-          }}
-          onPointerUp={() => (drag.current = null)}
-        >
+      <div class={`panel ${bottom ? 'bottom' : ''}`} data-hit style={{ ...position, width: `${s.width}px`, height: s.height && awake ? `${s.height}px` : undefined, opacity: mode === 'locked' ? s.opacity : 1 }}>
+        {awake && <div class="handle" title="Drag to move" {...move} />}
+        <div class="body">
+        <header>
           <b>🍺 {app.code ? prettyCode(app.code) : 'GGOverlay'}</b>
           <Timer app={app} />
           {snap && awake && (
@@ -145,13 +171,15 @@ export function Overlay() {
           </>
         )}
         {snap && mode === 'palette' && <Palette rules={snap.game.ruleset.rules} players={snap.game.players} close={() => go('locked')} />}
+        </div>
+        {awake && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
       </div>
 
       {snap && awake && sounds && (
         <div
           class="panel side"
           data-hit
-          style={{ [right ? 'right' : 'left']: `${s.offsetX + 300 * s.scale + 8}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px` }}
+          style={{ [right ? 'right' : 'left']: `${s.offsetX + s.width * s.scale + 8}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px` }}
         >
           <ClipGrid />
         </div>

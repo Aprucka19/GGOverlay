@@ -14,7 +14,7 @@ let keepOnTop = null
 let quitting = false
 let hovering = false // woken by the mouse
 let accepting = false
-let hit = { rects: [], wiggle: true }
+let hit = { rects: [], wiggle: true, hold: false }
 let watchCursor = null
 const summoner = createSummoner()
 
@@ -94,6 +94,8 @@ function accept(on) {
 /** Wiggling over the overlay wakes it without taking keyboard focus from the game. */
 function followCursor() {
   if (!overlay || interactive || !overlay.isVisible()) return
+  // Mid-drag the cursor can run ahead of the panel; keep hold of it.
+  if (hit.hold) return accept(true)
   if (!hit.wiggle && !hovering) return
   const cursor = screen.getCursorScreenPoint()
   const origin = overlay.getContentBounds()

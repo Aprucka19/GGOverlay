@@ -100,6 +100,22 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
   })
+  // Move it by the handle and stretch it by the corner.
+  const panel = first.locator('.panel').first()
+  const dragBy = async (selector: string, dx: number, dy: number) => {
+    const b = (await first.locator(selector).boundingBox())!
+    await first.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await first.mouse.down()
+    await first.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 5 })
+    await first.mouse.up()
+  }
+  const before = (await panel.boundingBox())!
+  await dragBy('.handle', -200, 100)
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBe(-200)
+  await dragBy('.resize', -120, 60)
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.width - before.width)).toBe(120)
+  if (process.env.SHOTS) await first.screenshot({ path: `${process.env.SHOTS}/resized.png` })
+
   await Promise.all([first.waitForEvent('close'), first.getByRole('button', { name: 'Hide overlay' }).click()])
 
   // Leaving the game takes the overlay with it.

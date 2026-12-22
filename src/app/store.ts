@@ -56,6 +56,9 @@ export interface Settings {
   opacity: number
   accent: string
   compact: boolean
+  /** Overlay panel size before scaling; height 0 means as tall as its content. */
+  width: number
+  height: number
   sound: boolean
   /** Soundboard volume, 0 to 1. */
   soundboard: number
@@ -74,6 +77,8 @@ export const defaults: Settings = {
   opacity: 0.85,
   accent: '#ffb020',
   compact: false,
+  width: 300,
+  height: 0,
   sound: true,
   soundboard: 0.7,
   wiggle: true,
