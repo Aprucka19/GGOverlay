@@ -87,7 +87,8 @@ export type Action =
   | { type: 'link'; link: Link | null }
   | { type: 'finish' }
   /** The sender has drunk what they owed. */
-  | { type: 'done' }
+  | { type: 'done'; seq?: number }
+  | { type: 'wait'; seq: number }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }
   | { type: 'ruleset'; ruleset: Ruleset }

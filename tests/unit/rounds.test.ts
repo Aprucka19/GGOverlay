@@ -52,9 +52,31 @@ describe('pending drinks', () => {
   it('stops waiting for someone who never answers or has gone', () => {
     const g = all(game())
     expect(tick(g, 1000 + patienceMs(3) - 1, ids)).toBe(g)
-    expect(up(tick(g, 1000 + patienceMs(3), ids))).toEqual({})
+    const late = tick(g, 1000 + patienceMs(3), ids)
+    expect(up(late)).toEqual({}) // cameras come down
+    expect(late.rounds).toHaveLength(1) // but it is still owed
     expect(up(tick(g, 2000, ['a', 'b', 'c']))).toEqual({ a: true, b: true, c: true, d: false })
     expect(up(tick(g, 2000, []))).toEqual({})
+  })
+
+  it('takes each penalty on its own: Done for one, Wait for another', () => {
+    let g = one(all(game()), 'b')
+    const [first, second] = g.rounds!.map((r) => r.seq)
+    g = act(g, 'b', { type: 'wait', seq: first })
+    expect(g.rounds![0].later).toEqual(['b'])
+    expect(up(g).b).toBe(true) // the other is still up
+    g = act(g, 'b', { type: 'done', seq: second })
+    expect(g.rounds!.map((r) => r.seq)).toEqual([first])
+    expect(up(g).b).toBeUndefined() // only a waiting drink left: no camera
+    expect(act(g, 'b', { type: 'wait', seq: first })).toBe(g)
+    g = act(g, 'b', { type: 'done', seq: first })
+    expect(g.rounds![0].done).toContain('b')
+  })
+
+  it('clears everything lined up when the drink is finished', () => {
+    let g = one(one(game(), 'b'), 'b', 60_000)
+    g = act(g, 'b', { type: 'finish' })
+    expect(g.rounds).toEqual([])
   })
 
   it('follows undo, removal and reset', () => {

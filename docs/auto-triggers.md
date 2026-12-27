@@ -47,8 +47,10 @@ For Slay the Spire 2 (measured on a 16:9 combat screen):
   top bar. Waking it opens the full panel downwards, over the game.
 - Drink videos: a column down the left edge, under the relics and left of the characters. The
   pictures shrink as more people drink, and each shows the sips that player still owes.
-- Announcements: mid-screen. Several at once stack newest first, each with its own Undo and Got it,
-  in a list that scrolls when long.
+- Announcements: mid-screen. What you owe stacks there, newest first, until you answer each with
+  **Done** or **Wait**; waiting drinks fold into a counter you can open. A camera left unanswered
+  comes down after a minute or so, and the drink moves to waiting. Other players' penalties are
+  news with **Got it**, and time out. Undo is in the opened panel, over the last 15 entries.
 - The sound and music buttons on the strip, the buttons on notices and Done on a video take a click
   without waking the overlay. A list long enough to scroll takes the mouse as a whole.
 - Its look (`sts2.css`) is drawn in CSS; no game art or fonts are used.

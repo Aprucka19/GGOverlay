@@ -71,7 +71,7 @@ export function Overlay() {
     [],
   )
 
-  const { events, dismiss, clear } = useAnnouncements(
+  const { events, dismiss } = useAnnouncements(
     snap?.game.log,
     (e) => {
       if (s.sound && e.kind !== 'finish') chime()
@@ -85,7 +85,27 @@ export function Overlay() {
     const list = stack.current
     setScrolls(!!list && list.scrollHeight > list.clientHeight + 1)
   })
-  const owed = events.reduce((sum, e) => sum + (e.sips[app.meId] ?? 0), 0)
+  // What I owe stays up until Done or Wait; everyone else's penalties are news that times out.
+  const rounds = snap?.game.rounds ?? []
+  const lined = rounds
+    .filter((r) => r.drinkers.includes(app.meId) && !r.done.includes(app.meId))
+    .flatMap((r) => snap!.game.log.filter((e) => e.seq === r.seq).map((e) => ({ e, later: !!r.later?.includes(app.meId) })))
+    .reverse()
+  const now = lined.filter((d) => !d.later).map((d) => d.e)
+  const waiting = lined.filter((d) => d.later).map((d) => d.e)
+  const [showWaiting, setShowWaiting] = useState(false)
+  const others = events.filter((e) => !e.sips[app.meId]).reverse()
+  const cards = [...now, ...others, ...(showWaiting ? waiting : [])].sort((a, b) => Number(waiting.includes(a)) - Number(waiting.includes(b)) || b.seq - a.seq)
+  const sum = (list: GameEvent[]) => list.reduce((total, e) => total + (e.sips[app.meId] ?? 0), 0)
+  const answers = (e: GameEvent) =>
+    e.sips[app.meId] ? (
+      <>
+        <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
+        {!waiting.includes(e) && <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>}
+      </>
+    ) : (
+      <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
+    )
 
   // Tell the main process where the boxes are whenever they move.
   const sent = useRef('')
@@ -102,7 +122,7 @@ export function Overlay() {
     sent.current = json
   }
   useEffect(report)
-  const recent = snap?.game.log.slice(-3).reverse() ?? []
+  const recent = snap?.game.log.slice(-15).reverse() ?? []
   const undo = (seq: number) => act({ type: 'undo', seq })
   const undoable = (e: GameEvent) => !e.undone && Object.keys(e.sips).length > 0 && !snap?.game.log.find((x) => x.seq === e.seq)?.undone
 
@@ -316,38 +336,38 @@ export function Overlay() {
         column={column}
       />
 
-      {events.length > 0 && (
-        <div class={`splash ${events.length > 1 ? 'many' : ''}`} style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, '--room': `${Math.max(180, Math.round(area.y + area.height * 0.76 - place(spot.news, area, { width: 0, height: 120 }, view).top - 50))}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
-          {events.length === 1 ? (
-            events.map((e) => (
+      {(cards.length > 0 || waiting.length > 0) && (
+        <div class={`splash ${cards.length > 1 ? 'many' : ''}`} style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, '--room': `${Math.max(180, Math.round(area.y + area.height * 0.76 - place(spot.news, area, { width: 0, height: 120 }, view).top - 50))}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
+          {cards.length === 1 && !waiting.length ? (
+            cards.map((e) => (
               <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
                 <strong>{headline(e, snap!.game.players, app.meId)}</strong>
                 <span>{e.message}</span>
-                <p class="row">
-                  {undoable(e) && <button data-direct onClick={() => undo(e.seq)}>Undo</button>}
-                  <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
-                </p>
+                <p class="row">{answers(e)}</p>
               </div>
             ))
           ) : (
-            // Several at once stack up, newest on top, each with its own buttons.
+            // Several stack up, newest first, each answered on its own. Undo lives in the opened panel.
             <>
               <p class="tally" data-hit>
-                {owed ? `You owe ${describeSips(owed)}` : `${events.length} penalties`}
-                <button data-direct onClick={clear}>Clear all</button>
+                {now.length ? `You owe ${describeSips(sum(now))}` : waiting.length ? 'Nothing to drink right now' : `${others.length} penalties`}
+                {waiting.length > 0 && (
+                  <button data-direct aria-expanded={showWaiting} onClick={() => setShowWaiting(!showWaiting)}>
+                    ⏳ {describeSips(sum(waiting))} waiting
+                  </button>
+                )}
               </p>
-              <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
-                {[...events].reverse().map((e) => (
-                  <li key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'}>
-                    <strong>{headline(e, snap!.game.players, app.meId)}</strong>
-                    <span>{e.message}</span>
-                    <p class="row">
-                      {undoable(e) && <button data-direct onClick={() => undo(e.seq)}>Undo</button>}
-                      <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              {cards.length > 0 && (
+                <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
+                  {cards.map((e) => (
+                    <li key={e.seq} class={`${e.sips[app.meId] ? 'mine' : 'other'} ${waiting.includes(e) ? 'later' : ''}`}>
+                      <strong>{headline(e, snap!.game.players, app.meId)}</strong>
+                      <span>{e.message}</span>
+                      <p class="row">{answers(e)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </div>

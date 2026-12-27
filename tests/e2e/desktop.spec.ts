@@ -179,16 +179,20 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await overlay.locator('.player').click()
   await expect(overlay.locator('.splash strong')).toBeVisible()
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
-  // A second penalty stacks with its own buttons rather than merging with the first.
+  // A second penalty stacks, and each is answered on its own. Undo is in the panel, not here.
   await overlay.getByRole('button', { name: /Gets a curse/ }).click()
   await overlay.locator('.player').click()
   const cards = overlay.locator('.splash .stack li')
   await expect(cards).toHaveCount(2)
   await expect(overlay.locator('.splash .tally')).toContainText('You owe 4 sips')
-  await cards.first().getByRole('button', { name: 'Got it' }).click()
-  await expect(overlay.locator('.splash .stack')).toHaveCount(0)
-  await expect(overlay.locator('.splash strong')).toHaveCount(1)
-
+  await expect(overlay.locator('.splash').getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await cards.last().getByRole('button', { name: 'Wait' }).click()
+  await expect(cards).toHaveCount(1)
+  await overlay.getByRole('button', { name: /1 sip waiting/ }).click()
+  await expect(cards).toHaveCount(2)
+  await cards.last().getByRole('button', { name: 'Done' }).click()
+  await expect(overlay.locator('.splash .stack li, .splash > div')).toHaveCount(1)
+  await expect(overlay.locator('.recent').getByRole('button', { name: 'Undo' }).first()).toBeVisible()
   // Drink videos are a column down the left edge, clear of the opened panel.
   const videoBox = (await overlay.locator('.cams.column').boundingBox())!
   const panelBox = (await overlay.locator('.panel.topbar').boundingBox())!

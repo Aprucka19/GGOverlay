@@ -1,7 +1,7 @@
 import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
 import { cleanName, sanitizeRuleset } from './rulesets'
-import { expireRounds, finishDrinking, openRound, removeDrinker } from './rounds'
+import { deferDrinking, expireRounds, finishDrinking, openRound, removeDrinker } from './rounds'
 
 export const SIPS_PER_DRINK = 20
 export const COOLDOWN_MS = 10_000
@@ -123,14 +123,19 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       const me = state.players.find((p) => p.id === actorId)
       if (!me) return state
       const sips = SIPS_PER_DRINK - (me.sips % SIPS_PER_DRINK)
-      return record(state, now, {
+      // The whole drink went, so nothing is left lined up.
+      return record({ ...state, rounds: finishDrinking(state.rounds ?? [], [actorId]) }, now, {
         kind: 'finish',
         message: `${me.name} finished their drink (${describeSips(sips)}).`,
         sips: { [me.id]: sips },
       })
     }
     case 'done': {
-      const rounds = finishDrinking(state.rounds ?? [], [actorId])
+      const rounds = finishDrinking(state.rounds ?? [], [actorId], action.seq)
+      return rounds === (state.rounds ?? rounds) ? state : { ...state, rounds }
+    }
+    case 'wait': {
+      const rounds = deferDrinking(state.rounds ?? [], actorId, action.seq)
       return rounds === (state.rounds ?? rounds) ? state : { ...state, rounds }
     }
     case 'undo': {

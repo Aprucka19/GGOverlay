@@ -98,7 +98,7 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
   const done = () => act({ type: 'done' })
   /** Sips from the penalties this player has not yet pressed Done for. */
   const owes = (id: string) =>
-    rounds.reduce((sum, r) => (r.drinkers.includes(id) && !r.done.includes(id) ? sum + (game.log.find((e) => e.seq === r.seq)?.sips[id] ?? 0) : sum), 0)
+    rounds.reduce((sum, r) => (r.drinkers.includes(id) && !r.done.includes(id) && !r.later?.includes(id) ? sum + (game.log.find((e) => e.seq === r.seq)?.sips[id] ?? 0) : sum), 0)
   // In a column the pictures shrink as more people drink, so all of them stay on screen.
   const tile = column && Math.min(Math.round(column.width / 1.4), Math.floor((column.height - 40) / Math.max(1, shown.length)) - 10)
   // Open the camera once when opting in, so the system asks for permission now and not mid-drink.
