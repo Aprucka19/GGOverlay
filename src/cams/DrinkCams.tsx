@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { describeSips } from '../core/format'
 import { drinking } from '../core/rounds'
 import { act, sendSignal, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
@@ -27,7 +28,7 @@ function useIsVideoWindow() {
 }
 
 /** The cameras of whoever is drinking, and the Done button. */
-export function DrinkCams({ at }: { at?: { left: number; top: number } } = {}) {
+export function DrinkCams({ at, column }: { at?: { left: number; top: number }; column?: { width: number; height: number } } = {}) {
   const app = useApp()
   const game = app.view?.snap?.game
   const mode = app.settings.cameras
@@ -95,6 +96,11 @@ export function DrinkCams({ at }: { at?: { left: number; top: number } } = {}) {
   const shown = game.players.filter((p) => tiles.has(p.id))
   const visible = shown.length > 0 && (latest !== hidden || !!camera)
   const done = () => act({ type: 'done' })
+  /** Sips from the penalties this player has not yet pressed Done for. */
+  const owes = (id: string) =>
+    rounds.reduce((sum, r) => (r.drinkers.includes(id) && !r.done.includes(id) ? sum + (game.log.find((e) => e.seq === r.seq)?.sips[id] ?? 0) : sum), 0)
+  // In a column the pictures shrink as more people drink, so all of them stay on screen.
+  const tile = column && Math.min(Math.round(column.width / 1.4), Math.floor((column.height - 40) / Math.max(1, shown.length)) - 10)
   // Open the camera once when opting in, so the system asks for permission now and not mid-drink.
   const choose = async (cameras: Settings['cameras']) => {
     updateSettings({ cameras })
@@ -111,8 +117,8 @@ export function DrinkCams({ at }: { at?: { left: number; top: number } } = {}) {
     <>
       {visible && (
         <section
-          class={`cams ${isOverlay ? 'floating' : 'card'}`}
-          style={at && { left: `${at.left}px`, top: `${at.top}px`, bottom: 'auto' }}
+          class={`cams ${isOverlay ? 'floating' : 'card'} ${column ? 'column' : ''}`}
+          style={at && { left: `${at.left}px`, top: `${at.top}px`, bottom: 'auto', ...(column && { width: `${column.width}px`, '--tile': `${tile}px` }) }}
           data-hit
           aria-label="Drinking now"
         >
@@ -127,16 +133,16 @@ export function DrinkCams({ at }: { at?: { left: number; top: number } } = {}) {
                   {stream ? <Video stream={stream} mirror={mine} /> : <div class="nocam" aria-hidden="true">🍺</div>}
                   {mine && camera && <b class="live">● {watching ? `LIVE to ${watching}` : 'Camera on'}</b>}
                   <span>
-                    {p.name} <small>{waiting ? 'drinking…' : '✓ done'}</small>
+                    {p.name} <small>{waiting ? (owes(p.id) ? describeSips(owes(p.id)) : 'drinking…') : '✓ done'}</small>
                   </span>
-                  {mine && waiting && <button class="primary" onClick={done}>Done</button>}
+                  {mine && waiting && <button class="primary" data-direct onClick={done}>Done</button>}
                 </li>
               )
             })}
           </ul>
           {problem && <p class="status bad">{problem}</p>}
           {!camera && (
-            <button class="ghost" onClick={() => setHidden(latest)}>
+            <button class="ghost" data-direct onClick={() => setHidden(latest)}>
               Hide
             </button>
           )}

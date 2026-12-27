@@ -162,3 +162,13 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .arrange-bar { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: 94vw; padding: 8px 12px; background: rgb(14 16 22 / .95); border: 1px solid var(--accent); border-radius: 14px; z-index: 4; }
 /* Real videos and notices would sit on top of the stand-ins being dragged. */
 .hud.arranging .splash, .hud.arranging .cams { visibility: hidden; }
+.splash .tally { display: flex; align-items: center; gap: 14px; padding: 4px 16px; background: rgb(14 16 22 / .92); border: 1px solid var(--accent); border-radius: 12px; font-weight: 700; }
+.splash .stack { display: flex; flex-direction: column; gap: 6px; width: min(520px, 90vw); max-height: var(--room, 50vh); overflow-y: auto; overscroll-behavior: contain; }
+/* Cards keep their height and the list scrolls, rather than squashing them all to fit. */
+.splash .stack li { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 8px 14px; background: rgb(14 16 22 / .92); border: 2px solid var(--line); border-radius: 12px; text-align: left; font-size: 1rem; }
+.splash .stack li.mine { border-color: var(--accent); }
+.splash .stack li strong, .splash .stack li.mine strong { grid-column: 1; font-size: 1.3rem; }
+.splash .stack li span { grid-column: 1; }
+.splash .stack li .row { grid-column: 2; grid-row: 1 / 3; flex-wrap: nowrap; }
+.splash .stack button, .splash .tally button { pointer-events: auto; }
+.splash .stack[data-direct] { pointer-events: auto; }

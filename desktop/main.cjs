@@ -17,6 +17,7 @@ let keepOnTop = null
 let quitting = false
 let hovering = false // woken by the mouse
 let accepting = false
+let directAt = 0 // when the mouse was last on a button that needs no waking
 let hit = { rects: [], wiggle: true, hold: false }
 let watchCursor = null
 const summoner = createSummoner()
@@ -100,11 +101,20 @@ function followCursor() {
   if (!overlay || interactive || !overlay.isVisible()) return
   // Mid-drag the cursor can run ahead of the panel; keep hold of it.
   if (hit.hold) return accept(true)
-  if (!hit.wiggle && !hovering) return
   const cursor = screen.getCursorScreenPoint()
   const origin = overlay.getContentBounds()
-  const state = summoner.step({ x: cursor.x - origin.x, y: cursor.y - origin.y }, Date.now(), hit.rects)
-  accept(state.accept)
+  const point = { x: cursor.x - origin.x, y: cursor.y - origin.y }
+  // A few small buttons work without waking the overlay.
+  const direct = hit.direct?.some((r) => point.x >= r.x && point.x <= r.x + r.width && point.y >= r.y && point.y <= r.y + r.height)
+  if (direct) directAt = Date.now()
+  else if (directAt && Date.now() - directAt > 2500) {
+    directAt = 0
+    overlay.webContents.send('overlay:command', 'away')
+  }
+  if (!hit.wiggle && !hovering) return accept(!!direct)
+  // A wiggle that crosses those buttons still counts as one.
+  const state = summoner.step(point, Date.now(), hit.rects)
+  accept(!!direct || state.accept)
   if (state.awake !== hovering) {
     hovering = state.awake
     overlay.webContents.send('overlay:command', hovering ? 'hover' : 'passive')

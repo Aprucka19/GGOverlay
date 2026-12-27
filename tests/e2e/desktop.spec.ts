@@ -163,6 +163,12 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   expect(rest.width).toBeGreaterThan(rest.height * 6)
   expect(rest.y).toBeLessThan(60)
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/strip.png` })
+  // Sounds open straight from the resting strip, without waking the overlay.
+  await strip.getByRole('button', { name: 'Soundboard' }).click()
+  await expect(overlay.locator('.panel.side')).toBeVisible()
+  await expect(strip).toBeVisible()
+  await strip.getByRole('button', { name: 'Soundboard' }).click()
+  await expect(overlay.locator('.panel.side')).toHaveCount(0)
 
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
@@ -173,13 +179,21 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await overlay.locator('.player').click()
   await expect(overlay.locator('.splash strong')).toBeVisible()
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
+  // A second penalty stacks with its own buttons rather than merging with the first.
+  await overlay.getByRole('button', { name: /Gets a curse/ }).click()
+  await overlay.locator('.player').click()
+  const cards = overlay.locator('.splash .stack li')
+  await expect(cards).toHaveCount(2)
+  await expect(overlay.locator('.splash .tally')).toContainText('You owe 4 sips')
+  await cards.first().getByRole('button', { name: 'Got it' }).click()
+  await expect(overlay.locator('.splash .stack')).toHaveCount(0)
+  await expect(overlay.locator('.splash strong')).toHaveCount(1)
 
-  // The drink video box sits under the opened panel, not across its buttons.
-  const covered = await overlay.locator('.cams.floating').evaluate((el) => {
-    const b = el.getBoundingClientRect()
-    return !!document.elementFromPoint(b.x + b.width / 2, b.y + 8)?.closest('.panel')
-  })
-  expect(covered).toBe(true)
+  // Drink videos are a column down the left edge, clear of the opened panel.
+  const videoBox = (await overlay.locator('.cams.column').boundingBox())!
+  const panelBox = (await overlay.locator('.panel.topbar').boundingBox())!
+  expect(videoBox.x).toBeLessThan(40)
+  expect(videoBox.x + videoBox.width).toBeLessThan(panelBox.x)
   // Quick rules leave the header's buttons their own size.
   const command = (cmd: string) =>
     app.evaluate(({ BrowserWindow }, c) => {

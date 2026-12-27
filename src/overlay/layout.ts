@@ -39,6 +39,8 @@ interface Design {
   aspect: number
   /** Where the strip goes when the screen has no band above the game: an empty stretch of its HUD. */
   inHud: Spot & { width: number }
+  /** Videos stack down the screen's edge, between these fractions of the picture's size. */
+  column: { width: number; height: number }
   /** How wide the strip opens out into when woken. */
   panelWidth: number
   videos: Spot
@@ -54,8 +56,10 @@ export const DESIGNS: Record<string, Design> = {
     // The top bar is empty between the floor counter and the map button.
     inHud: { x: 0.66, y: 0.004, width: 0.34 },
     panelWidth: 460,
+    // Left of the characters, from under the relics to above the energy orb.
+    column: { width: 0.118, height: 0.6 },
     // The open band between the relics and the characters' heads.
-    videos: { x: 0.5, y: 0.15 },
+    videos: { x: 0.062, y: 0.155 },
     news: { x: 0.5, y: 0.4 },
     keepClear: [
       { label: 'HP, potions, map', x: 0, y: 0, width: 1, height: 0.075 },

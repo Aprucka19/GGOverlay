@@ -23,7 +23,7 @@ export interface Desktop {
   onOverlayShown(cb: (shown: boolean) => void): () => void
   /** The global "I have drunk it" hotkey. Only the main window gets it. */
   onDoneKey(cb: () => void): () => void
-  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover') => void): () => void
+  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover' | 'away') => void): () => void
 }
 
 export const desktop: Desktop | undefined = (globalThis as any).ggDesktop

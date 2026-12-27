@@ -12,6 +12,8 @@ interface Props {
   game: string | undefined
   gameName: string
   area: Rect
+  /** Set when this game stacks videos in a column. */
+  column?: { width: number; height: number }
   spots: Partial<Record<Piece, Spot>>
   move: (piece: Piece, spot: Spot) => void
   reset: () => void
@@ -19,7 +21,7 @@ interface Props {
 }
 
 /** Drag stand-ins to where videos and announcements should show; the game's own HUD is outlined. */
-export function Arrange({ game, gameName, area, spots, move, reset, done }: Props) {
+export function Arrange({ game, gameName, area, column, spots, move, reset, done }: Props) {
   const grabbed = useRef({ x: 0, y: 0 })
   const view = { width: innerWidth, height: innerHeight }
   return (
@@ -30,7 +32,7 @@ export function Arrange({ game, gameName, area, spots, move, reset, done }: Prop
         </div>
       ))}
       {(Object.keys(spots) as Piece[]).map((id) => {
-        const piece = PIECES[id]
+        const piece = id === 'videos' && column ? { ...PIECES.videos, ...column } : PIECES[id]
         const at = place(spots[id]!, area, piece, view)
         return (
           <div

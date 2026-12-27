@@ -45,7 +45,12 @@ For Slay the Spire 2 (measured on a 16:9 combat screen):
 - Resting: a wide, short strip with the scores and timer. If the screen has a band above the game's
   picture (a letterboxed or notched Mac) it sits there; otherwise in the empty stretch of the game's
   top bar. Waking it opens the full panel downwards, over the game.
-- Drink videos: the open band between the relics and the characters. Announcements just below.
+- Drink videos: a column down the left edge, under the relics and left of the characters. The
+  pictures shrink as more people drink, and each shows the sips that player still owes.
+- Announcements: mid-screen. Several at once stack newest first, each with its own Undo and Got it,
+  in a list that scrolls when long.
+- The sound and music buttons on the strip, the buttons on notices and Done on a video take a click
+  without waking the overlay. A list long enough to scroll takes the mouse as a whole.
 - Its look (`sts2.css`) is drawn in CSS; no game art or fonts are used.
 
 The design assumes the game is full screen. In a window, drag the pieces into place.

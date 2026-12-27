@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { drinksFromSips, headline } from '../core/format'
+import { describeSips, drinksFromSips, headline } from '../core/format'
 import { useAnnouncements } from '../app/announce'
 import type { GameEvent, Rule } from '../core/types'
 import { isAutomatic } from '../core/integrations'
@@ -40,6 +40,8 @@ export function Overlay() {
   const s = { ...app.settings, ...spot }
   const area = gameArea(display, designFor(game)?.aspect ?? display.width / display.height)
   const arrange = (patch: Partial<Placement>) => updateSettings(moved(app.settings.layouts, game, patch))
+  const design = designFor(game)
+  const column = design && { width: Math.round(Math.min(260, area.width * design.column.width)), height: Math.round(area.height * design.column.height) }
   // Where the pieces go when nothing has been chosen.
   const videos = spot.videos ?? { x: 0.5, y: 0.72 }
   const news = spot.news ?? { x: 0.5, y: 0.16 }
@@ -51,6 +53,7 @@ export function Overlay() {
   const awake = mode !== 'locked'
   const go = (next: Mode) => {
     if (next !== 'unlocked') setArranging(false)
+    if (next === 'locked') setSide('')
     setMode(next)
     desktop?.setInteractive(next !== 'locked')
   }
@@ -60,24 +63,40 @@ export function Overlay() {
         // The main process already handles the mouse for these two.
         if (cmd === 'hover') setMode((m) => (m === 'locked' ? 'hover' : m))
         else if (cmd === 'passive') setMode('locked')
+        // The mouse left the buttons that work without waking: put away what they opened.
+        else if (cmd === 'away') setMode((m) => (m === 'locked' && setSide(''), m))
         else if (cmd === 'palette') go('palette')
         else go('unlocked')
       }),
     [],
   )
 
-  const { events, dismiss } = useAnnouncements(snap?.game.log, (e) => {
-    if (s.sound && e.kind !== 'finish') chime()
+  const { events, dismiss, clear } = useAnnouncements(
+    snap?.game.log,
+    (e) => {
+      if (s.sound && e.kind !== 'finish') chime()
+    },
+    10,
+  )
+  // A list long enough to scroll has to take the mouse, or the wheel would go to the game.
+  const stack = useRef<HTMLUListElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useEffect(() => {
+    const list = stack.current
+    setScrolls(!!list && list.scrollHeight > list.clientHeight + 1)
   })
+  const owed = events.reduce((sum, e) => sum + (e.sips[app.meId] ?? 0), 0)
 
   // Tell the main process where the boxes are whenever they move.
   const sent = useRef('')
   const report = () => {
-    const rects = [...document.querySelectorAll('[data-hit]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
-    })
-    const areas = { rects, wiggle: s.wiggle, hold: !!dragging.current }
+    const boxes = (selector: string) =>
+      [...document.querySelectorAll(selector)]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }))
+    // `direct` boxes take clicks as soon as the mouse is on them; the rest need the overlay woken.
+    const areas = { rects: boxes('[data-hit]'), direct: boxes('[data-direct]'), wiggle: s.wiggle, hold: !!dragging.current }
     const json = JSON.stringify(areas)
     if (json !== sent.current) desktop?.setHitAreas(areas)
     sent.current = json
@@ -152,6 +171,20 @@ export function Overlay() {
       })
   })
 
+  // Sounds and music are one click away even while the overlay rests.
+  const media = snap && (
+    <>
+      <button class={side === 'sounds' ? 'primary' : ''} data-direct aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
+        🔊
+      </button>
+      {spotify && (
+      <button class={side === 'spotify' ? 'primary' : ''} data-direct aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
+        🎵
+      </button>
+      )}
+    </>
+  )
+
   return (
     <div class={`hud ${mode} ${designFor(game) ? `theme-${game}` : ''} ${arranging ? 'arranging' : ''}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
       <div
@@ -178,6 +211,7 @@ export function Overlay() {
                 </ul>
                 <Timer app={app} />
                 {status(app).bad && <span class="status bad">{status(app).text}</span>}
+                <span class="media">{media}</span>
               </>
             ) : (
               <span>🍺 {app.code ? status(app).text : 'GGOverlay'}</span>
@@ -188,16 +222,7 @@ export function Overlay() {
         <header>
           <b>🍺 {app.code ? prettyCode(app.code) : 'GGOverlay'}</b>
           <Timer app={app} />
-          {snap && awake && (
-            <button class={side === 'sounds' ? 'primary' : ''} aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
-              🔊
-            </button>
-          )}
-          {spotify && awake && (
-            <button class={side === 'spotify' ? 'primary' : ''} aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
-              🎵
-            </button>
-          )}
+          {media}
         </header>
         {snap && awake && (
           <button
@@ -253,12 +278,15 @@ export function Overlay() {
         {awake && !bar && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
       </div>
 
-      {awake && side && (
+      {side && snap && (
         <div
           class="panel side"
           data-hit
+          data-direct
           style={
-            bar
+            strip
+              ? { left: `${clamp(bar!.left + (spot.barWidth * s.scale) / 2 - SIDE_WIDTH, 8, innerWidth - SIDE_WIDTH - 8)}px`, top: `${bar!.top + BAR_HEIGHT * s.scale + 4}px`, maxHeight: `${Math.max(160, innerHeight / 2)}px` }
+              : bar
               ? { left: `${clamp(bar.left + (spot.width * s.scale) / 2 + 8, 0, innerWidth - SIDE_WIDTH)}px`, top: `${bar.top}px`, maxHeight: `${Math.max(160, innerHeight - bar.top - 8)}px` }
               : { left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }
           }
@@ -272,6 +300,7 @@ export function Overlay() {
       )}
       {snap && mode === 'unlocked' && arranging && (
         <Arrange
+          column={column}
           game={game}
           gameName={designFor(game) ? integration(game)!.name : 'manual rulesets'}
           area={area}
@@ -282,22 +311,45 @@ export function Overlay() {
         />
       )}
 
-      <DrinkCams at={spot.videos ? place(spot.videos, area, { width: 360, height: 190 }, view) : undefined} />
+      <DrinkCams
+        at={spot.videos ? place(spot.videos, area, column ?? { width: 360, height: 190 }, view) : undefined}
+        column={column}
+      />
 
       {events.length > 0 && (
-        <div class="splash" style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
-          {events.map((e) => (
-            <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
-              <strong>{headline(e, snap!.game.players, app.meId)}</strong>
-              <span>{e.message}</span>
-              {awake && (
+        <div class={`splash ${events.length > 1 ? 'many' : ''}`} style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, '--room': `${Math.max(180, Math.round(area.y + area.height * 0.76 - place(spot.news, area, { width: 0, height: 120 }, view).top - 50))}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
+          {events.length === 1 ? (
+            events.map((e) => (
+              <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
+                <strong>{headline(e, snap!.game.players, app.meId)}</strong>
+                <span>{e.message}</span>
                 <p class="row">
-                  {undoable(e) && <button onClick={() => undo(e.seq)}>Undo</button>}
-                  <button class="primary" onClick={() => dismiss(e.seq)}>Got it</button>
+                  {undoable(e) && <button data-direct onClick={() => undo(e.seq)}>Undo</button>}
+                  <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
                 </p>
-              )}
-            </div>
-          ))}
+              </div>
+            ))
+          ) : (
+            // Several at once stack up, newest on top, each with its own buttons.
+            <>
+              <p class="tally" data-hit>
+                {owed ? `You owe ${describeSips(owed)}` : `${events.length} penalties`}
+                <button data-direct onClick={clear}>Clear all</button>
+              </p>
+              <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
+                {[...events].reverse().map((e) => (
+                  <li key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'}>
+                    <strong>{headline(e, snap!.game.players, app.meId)}</strong>
+                    <span>{e.message}</span>
+                    <p class="row">
+                      {undoable(e) && <button data-direct onClick={() => undo(e.seq)}>Undo</button>}
+                      <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
     </div>

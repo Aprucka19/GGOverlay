@@ -49,3 +49,14 @@
 .theme-sts2 .cams li { border-radius: 6px; border-color: var(--line); background: var(--slate); }
 .theme-sts2 .cams li.waiting { border-color: var(--edge); box-shadow: 0 0 14px rgb(232 184 75 / .45); }
 .theme-sts2 .cams li.done { border-color: var(--teal); }
+
+/* The buttons at the end of the resting strip. */
+.strip-line .media { display: flex; gap: 6px; }
+.strip-line .media button { padding: 2px 10px; }
+
+/* Smaller than the standard banner: it sits over a game. */
+.theme-sts2 .splash .mine strong { font-size: 3rem; }
+.theme-sts2 .splash .tally { background: linear-gradient(#efe1bb, #cdb67f); color: var(--ink); border-color: var(--edge); border-radius: 4px; }
+.theme-sts2 .splash .stack li { background: linear-gradient(var(--slate), var(--slate-deep)); border-color: var(--edge); border-radius: 6px; color: #f3ead2; }
+.theme-sts2 .splash .stack li.mine { border-color: var(--blood); box-shadow: inset 5px 0 0 var(--blood); }
+.theme-sts2 .splash .stack li strong, .theme-sts2 .splash .stack li.mine strong { font-size: 1.3rem; margin: 0; padding: 0; background: none; clip-path: none; color: var(--parchment); font-variant: small-caps; }
