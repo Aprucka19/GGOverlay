@@ -211,13 +211,13 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   const before = (await videos.boundingBox())!
   await overlay.mouse.move(before.x + 30, before.y + 30)
   await overlay.mouse.down()
-  await overlay.mouse.move(before.x - 120, before.y + 130, { steps: 5 })
+  await overlay.mouse.move(before.x + 180, before.y + 130, { steps: 5 })
   await overlay.mouse.up()
   const after = (await videos.boundingBox())!
-  expect(Math.round(after.x - before.x)).toBeCloseTo(-150, -1)
+  expect(Math.round(after.x - before.x)).toBeCloseTo(150, -1)
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/arrange.png` })
   const saved = await overlay.evaluate(() => JSON.parse(localStorage.getItem('gg.me.settings')!).layouts.sts2.videos)
-  expect(saved.x).toBeLessThan(0.5)
+  expect(saved.x).toBeGreaterThan(0.1)
   await overlay.getByRole('toolbar').getByRole('button', { name: 'Done' }).click()
   await expect(videos).toHaveCount(0)
   await app.close()
