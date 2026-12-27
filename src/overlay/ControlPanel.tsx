@@ -9,12 +9,15 @@ import { Modifier } from '../app/screens/Modifier'
 import { OverlaySettings } from '../app/screens/OverlaySettings'
 import { CopyButton, Qr } from '../app/ui'
 import { Connections } from '../detect/Connections'
+import { integration } from '../core/integrations'
+import { designFor, moved, placement, reset } from './layout'
+import { defaults } from '../app/store'
 
 const TABS = { connections: '🔌 Connections', overlay: '🖥️ Overlay', game: 'ℹ️ Game', me: '👤 Me' }
 type Tab = keyof typeof TABS
 
 /** The settings and information of the app window, drawn over the game. */
-export function ControlPanel({ app, close }: { app: AppState; close: () => void }) {
+export function ControlPanel({ app, close, arrange }: { app: AppState; close: () => void; arrange: () => void }) {
   const [chosen, setTab] = useState<Tab | ''>('')
   const snap = app.view?.snap
   const automatic = !!snap?.game.ruleset.game
@@ -36,7 +39,7 @@ export function ControlPanel({ app, close }: { app: AppState; close: () => void 
       </nav>
       <div class="body">
         {tab === 'connections' && <Connections app={app} />}
-        {tab === 'overlay' && <OverlaySettings settings={app.settings} change={updateSettings} />}
+        {tab === 'overlay' && <Layout app={app} game={snap.game.ruleset.game} arrange={arrange} />}
         {tab === 'game' && (
           <>
             <p class="big-code">{prettyCode(app.code)}</p>
@@ -71,6 +74,33 @@ export function ControlPanel({ app, close }: { app: AppState; close: () => void 
         {tab === 'me' && me && <Me key={me.id} name={me.name} modifier={me.modifier} />}
       </div>
     </div>
+  )
+}
+
+/** The overlay settings for the layout in use, so a game's arrangement is changed, not the manual one. */
+function Layout({ app, game, arrange }: { app: AppState; game: string | undefined; arrange: () => void }) {
+  const view = { width: innerWidth, height: innerHeight }
+  const shown = { ...app.settings, ...placement(app.settings, game, { x: 0, y: 0, ...view }, view) }
+  const name = designFor(game) ? integration(game)!.name : 'manual rulesets'
+  return (
+    <>
+      <p class="muted">
+        Layout for <b>{name}</b>. Each game keeps its own.
+      </p>
+      <div class="row">
+        <button class="primary" onClick={arrange}>Arrange on screen</button>
+        <button onClick={() => updateSettings(reset(app.settings.layouts, game, defaults))}>Reset layout</button>
+      </div>
+      <OverlaySettings
+        settings={shown}
+        strip={!!shown.bar}
+        change={(patch) => {
+          const { corner, offsetX, offsetY, width, height, compact, ...rest } = patch
+          const layout = Object.fromEntries(Object.entries({ corner, offsetX, offsetY, width, height, compact }).filter(([, v]) => v !== undefined))
+          updateSettings({ ...rest, ...(Object.keys(layout).length && moved(app.settings.layouts, game, layout)) })
+        }}
+      />
+    </>
   )
 }
 

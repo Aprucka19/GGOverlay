@@ -206,6 +206,16 @@ else {
     ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)
+    // The whole screen in the overlay window's coordinates: games fill it, the window does not.
+    ipcMain.handle('overlay:display', () => {
+      if (!overlay) return null
+      const inside = overlay.getContentBounds()
+      const { bounds, workArea } = screen.getDisplayMatching(inside)
+      // A full-screen game on a notched Mac stops below the notch, which has a taller menu bar.
+      const menu = workArea.y - bounds.y
+      const notch = process.platform === 'darwin' && menu > 30 ? menu : 0
+      return { x: bounds.x - inside.x, y: bounds.y + notch - inside.y, width: bounds.width, height: bounds.height - notch }
+    })
     ipcMain.on('overlay:hit', (e, next) => e.sender === overlay?.webContents && (hit = next))
     ipcMain.on('overlay:interactive', (e, on) => e.sender === overlay?.webContents && setInteractive(on))
   })

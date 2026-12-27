@@ -1,0 +1,47 @@
+/*
+ * The Slay the Spire look: slate panels, parchment banners and gold edges, drawn here in CSS.
+ * Nothing is taken from the game's art or fonts.
+ */
+.theme-sts2 {
+  --slate: #1d2b33;
+  --slate-deep: #121c22;
+  --edge: #b8964f;
+  --parchment: #e3d3a8;
+  --ink: #2a1f12;
+  --blood: #b83a32;
+  --teal: #3f7f86;
+  --line: #3c5560;
+  --raise: #2b4350;
+  --accent: #e8b84b !important;
+  font-family: 'Iowan Old Style', Palatino, 'Palatino Linotype', Georgia, serif;
+}
+
+.theme-sts2 .panel { background: linear-gradient(var(--slate), var(--slate-deep)); border: 2px solid var(--edge); border-radius: 6px; box-shadow: inset 0 0 0 1px #000, 0 6px 18px rgb(0 0 0 / .5); }
+.theme-sts2 button { border-radius: 6px; border: 1px solid #0b1216; background: linear-gradient(#4a8a92, #2f636b); box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 2px 0 #0b1216; color: #f3ead2; }
+.theme-sts2 button:hover:not(:disabled) { border-color: var(--parchment); }
+.theme-sts2 button.primary { background: linear-gradient(#f0cd6c, #c89a35); color: var(--ink); }
+.theme-sts2 button.ghost { background: transparent; box-shadow: none; border-color: transparent; }
+
+/* The resting strip: one line, wide and short. */
+.panel.strip { height: 52px; padding: 0 14px; justify-content: center; }
+.strip-line { display: flex; align-items: center; justify-content: center; gap: 18px; white-space: nowrap; overflow: hidden; }
+.strip-scores { display: flex; gap: 10px; }
+.strip-scores li { display: flex; align-items: baseline; gap: 8px; padding: 2px 12px; border-bottom: 3px solid var(--who); font-size: 1.05rem; }
+.strip-scores b { font-size: 1.5rem; }
+.theme-sts2 .strip-scores li { background: rgb(0 0 0 / .3); border-radius: 4px; }
+.theme-sts2 .strip-scores b { color: var(--parchment); }
+.strip-line .timer small { display: none; }
+/* `.body` sets its own display, which would otherwise override `hidden`. */
+.panel > .body[hidden] { display: none; }
+
+/* Drink notices: a parchment banner with notched ends over a slate plate. */
+.theme-sts2 .splash > div { background: linear-gradient(var(--slate), var(--slate-deep)); border: 2px solid var(--edge); border-radius: 6px; color: #f3ead2; box-shadow: 0 8px 30px rgb(0 0 0 / .65); padding-top: 0; }
+.theme-sts2 .splash strong { display: block; margin: -14px -46px 6px; padding: 4px 56px; background: linear-gradient(#efe1bb, #cdb67f); color: var(--ink); font-variant: small-caps; letter-spacing: .03em; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 50%, 100% 100%, 0 100%, 18px 50%); }
+.theme-sts2 .splash .mine { border-color: var(--blood); box-shadow: 0 0 26px rgb(184 58 50 / .75); }
+.theme-sts2 .splash .mine strong { background: linear-gradient(#d0564a, #8f2a24); color: #fff3dc; }
+
+/* Whoever is drinking. */
+.theme-sts2 .cams.floating { background: rgb(18 28 34 / .92); border: 2px solid var(--edge); border-radius: 8px; }
+.theme-sts2 .cams li { border-radius: 6px; border-color: var(--line); background: var(--slate); }
+.theme-sts2 .cams li.waiting { border-color: var(--edge); box-shadow: 0 0 14px rgb(232 184 75 / .45); }
+.theme-sts2 .cams li.done { border-color: var(--teal); }

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   platform: process.platform,
   setOverlay: (visible) => ipcRenderer.send('overlay:set', !!visible),
   overlayVisible: () => ipcRenderer.invoke('overlay:visible'),
+  overlayDisplay: () => ipcRenderer.invoke('overlay:display'),
   setInteractive: (on) => ipcRenderer.send('overlay:interactive', !!on),
   setHitAreas: (areas) => ipcRenderer.send('overlay:hit', areas),
   quit: () => ipcRenderer.send('app:quit'),

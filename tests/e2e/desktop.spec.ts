@@ -145,3 +145,50 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
 
   await Promise.all([app.waitForEvent('close'), main.getByRole('button', { name: 'Quit GGOverlay' }).click()])
 })
+
+test('Slay the Spire gets a wide strip up top that opens out, and pieces can be arranged', async () => {
+  const app = await _electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`], env: { ...process.env, GG_ALLOW_MULTIPLE: '1' } })
+  const main = await app.firstWindow()
+  await main.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] })))
+  await main.reload()
+  await main.getByLabel('Your name').fill('Ivy')
+  await main.getByLabel('Ruleset').selectOption({ label: '⚡ Slay the Spire 2 (11 rules)' })
+  await main.getByRole('button', { name: 'Host game' }).click()
+  const opened = app.waitForEvent('window')
+  await main.getByRole('button', { name: /Overlay off/ }).click()
+  const overlay = await opened
+  const strip = overlay.locator('.panel.strip')
+  await expect(strip).toContainText('Ivy')
+  const rest = (await strip.boundingBox())!
+  expect(rest.width).toBeGreaterThan(rest.height * 6)
+  expect(rest.y).toBeLessThan(60)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/strip.png` })
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
+  })
+  await expect(overlay.getByRole('button', { name: /Finish drink/ })).toBeVisible()
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/opened.png` })
+  await overlay.getByRole('button', { name: /Uses a potion/ }).click()
+  await overlay.locator('.player').click()
+  await expect(overlay.locator('.splash strong')).toBeVisible()
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
+
+  await overlay.getByRole('button', { name: /Settings & connections/ }).click()
+  await overlay.getByRole('button', { name: /Overlay$/ }).click()
+  await overlay.getByRole('button', { name: 'Arrange on screen' }).click()
+  const videos = overlay.locator('.standin[data-piece="videos"]')
+  const before = (await videos.boundingBox())!
+  await overlay.mouse.move(before.x + 30, before.y + 30)
+  await overlay.mouse.down()
+  await overlay.mouse.move(before.x - 120, before.y + 130, { steps: 5 })
+  await overlay.mouse.up()
+  const after = (await videos.boundingBox())!
+  expect(Math.round(after.x - before.x)).toBeCloseTo(-150, -1)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/arrange.png` })
+  const saved = await overlay.evaluate(() => JSON.parse(localStorage.getItem('gg.me.settings')!).layouts.sts2.videos)
+  expect(saved.x).toBeLessThan(0.5)
+  await overlay.getByRole('toolbar').getByRole('button', { name: 'Done' }).click()
+  await expect(videos).toHaveCount(0)
+  await app.close()
+})

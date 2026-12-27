@@ -155,3 +155,10 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .kind { color: var(--accent); font-size: .85rem; }
+
+/* Arranging the overlay: stand-ins to drag, and the parts of the game to keep clear. */
+.arrange .zone { position: absolute; border: 1px dashed var(--muted); background: rgb(255 93 93 / .08); color: var(--muted); font-size: .8rem; padding: 2px 6px; pointer-events: none; overflow: hidden; }
+.arrange .standin { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: 14px; background: rgb(14 16 22 / .85); cursor: move; touch-action: none; font-weight: 700; z-index: 3; }
+.arrange-bar { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: 94vw; padding: 8px 12px; background: rgb(14 16 22 / .95); border: 1px solid var(--accent); border-radius: 14px; z-index: 4; }
+/* Real videos and notices would sit on top of the stand-ins being dragged. */
+.hud.arranging .splash, .hud.arranging .cams { visibility: hidden; }

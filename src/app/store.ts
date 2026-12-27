@@ -1,4 +1,5 @@
 import { newId, sanitizeRuleset } from '../core/rulesets'
+import type { Layouts } from '../overlay/layout'
 import type { Ruleset } from '../core/types'
 import { DEFAULT_RELAYS } from '../net/relay'
 import type { Profile, Snapshot } from '../net/session'
@@ -49,6 +50,8 @@ export function saveToLibrary(ruleset: Ruleset, id?: string): string {
 export const removeFromLibrary = (id: string) => write('library', loadLibrary().filter((s) => s.id !== id))
 
 export interface Settings {
+  /** Per-game overlay arrangements; the fields below are the manual one. */
+  layouts: Layouts
   corner: 'tl' | 'tr' | 'bl' | 'br'
   offsetX: number
   offsetY: number
@@ -74,6 +77,7 @@ export interface Settings {
 }
 const relayOverride = params.get('relays')?.split(',')
 export const defaults: Settings = {
+  layouts: {},
   corner: 'tr',
   offsetX: 16,
   offsetY: 16,

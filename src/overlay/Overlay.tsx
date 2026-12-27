@@ -11,6 +11,11 @@ import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
 import { ClipGrid } from '../app/screens/Soundboard'
 import { ControlPanel } from './ControlPanel'
+import { Arrange } from './Arrange'
+import { BAR_HEIGHT, designFor, gameArea, moved, place, placement, reset, type Placement } from './layout'
+import './sts2.css'
+import { defaults } from '../app/store'
+import { integration } from '../core/integrations'
 import { DrinkCams } from '../cams/DrinkCams'
 import { spotify } from '../spotify/api'
 import { SpotifyPanel } from '../spotify/SpotifyPanel'
@@ -25,7 +30,19 @@ export function Overlay() {
   const app = useApp()
   const [mode, setMode] = useState<Mode>('locked')
   const snap = app.view?.snap
-  const s = app.settings
+  const game = snap?.game.ruleset.game
+  const [arranging, setArranging] = useState(false)
+  // The screen as the overlay window sees it; in a plain browser, the window itself.
+  const [display, setDisplay] = useState({ x: 0, y: 0, width: innerWidth, height: innerHeight })
+  useEffect(() => void desktop?.overlayDisplay().then((d) => d && setDisplay(d)), [])
+  const view = { width: innerWidth, height: innerHeight }
+  const spot = placement(app.settings, game, display, view)
+  const s = { ...app.settings, ...spot }
+  const area = gameArea(display, designFor(game)?.aspect ?? display.width / display.height)
+  const arrange = (patch: Partial<Placement>) => updateSettings(moved(app.settings.layouts, game, patch))
+  // Where the pieces go when nothing has been chosen.
+  const videos = spot.videos ?? { x: 0.5, y: 0.72 }
+  const news = spot.news ?? { x: 0.5, y: 0.16 }
   const [control, setControl] = useState(false)
   /** Which box is open beside the panel. */
   const [side, setSide] = useState<'' | 'sounds' | 'spotify'>('')
@@ -33,6 +50,7 @@ export function Overlay() {
 
   const awake = mode !== 'locked'
   const go = (next: Mode) => {
+    if (next !== 'unlocked') setArranging(false)
     setMode(next)
     desktop?.setInteractive(next !== 'locked')
   }
@@ -72,6 +90,11 @@ export function Overlay() {
   // Offsets are measured from the chosen corner, so the drag direction depends on which one it is.
   const right = s.corner.endsWith('r')
   const bottom = s.corner.startsWith('b')
+  // A designed game rests as a strip and opens downwards from the same spot.
+  const bar = spot.bar && place(spot.bar, area, { width: (awake ? spot.width : spot.barWidth) * s.scale, height: BAR_HEIGHT }, view)
+  // While arranging, show it as it rests.
+  const strip = !!bar && (mode === 'locked' || arranging)
+
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
   // Never let the panel hang off the screen, however the offsets were saved.
   const maxOffsetX = Math.max(0, innerWidth - s.width * s.scale)
@@ -114,7 +137,7 @@ export function Overlay() {
   const move = grip(() => {
     const { offsetY } = s
     return (dx, dy) =>
-      updateSettings({
+      arrange({
         offsetX: clamp(offsetX + dx * (right ? -1 : 1), 0, maxOffsetX),
         offsetY: clamp(offsetY + dy * (bottom ? -1 : 1), 0, innerHeight - 60),
       })
@@ -123,17 +146,45 @@ export function Overlay() {
     const width = s.width
     const height = panel.offsetHeight
     return (dx, dy) =>
-      updateSettings({
+      arrange({
         width: clamp(Math.round(width + (dx / s.scale) * (right ? -1 : 1)), 220, Math.min(640, Math.floor((innerWidth - offsetX) / s.scale))),
         height: clamp(Math.round(height + (dy / s.scale) * (bottom ? -1 : 1)), 140, Math.round((innerHeight - 40) / s.scale)),
       })
   })
 
   return (
-    <div class={`hud ${mode}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
-      <div class={`panel ${bottom ? 'bottom' : ''}`} data-hit style={{ ...position, width: `${s.width}px`, maxHeight: `${Math.max(160, (innerHeight - s.offsetY - 8) / s.scale)}px`, height: s.height && awake ? `${s.height}px` : undefined, opacity: mode === 'locked' ? s.opacity : 1 }}>
-        {awake && <div class="handle" title="Drag to move" {...move} />}
-        <div class="body">
+    <div class={`hud ${mode} ${designFor(game) ? `theme-${game}` : ''} ${arranging ? 'arranging' : ''}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
+      <div
+        class={`panel ${bottom && !bar ? 'bottom' : ''} ${bar ? 'topbar' : ''} ${strip ? 'strip' : ''}`}
+        data-hit
+        style={
+          bar
+            ? { left: `${bar.left}px`, top: `${bar.top}px`, transform: `translateX(-50%) scale(${s.scale})`, transformOrigin: 'top center', width: `${awake ? spot.width : spot.barWidth}px`, maxHeight: `${Math.max(160, (innerHeight - bar.top - 8) / s.scale)}px`, opacity: strip ? s.opacity : 1 }
+            : { ...position, width: `${s.width}px`, maxHeight: `${Math.max(160, (innerHeight - s.offsetY - 8) / s.scale)}px`, height: s.height && awake ? `${s.height}px` : undefined, opacity: mode === 'locked' ? s.opacity : 1 }
+        }
+      >
+        {awake && !bar && <div class="handle" title="Drag to move" {...move} />}
+        {strip && (
+          <div class="strip-line">
+            {snap ? (
+              <>
+                <ul class="strip-scores">
+                  {snap.game.players.map((p) => (
+                    <li key={p.id} style={{ '--who': playerColor(p.id) }}>
+                      <span>{p.name}</span>
+                      <b>{drinksFromSips(p.sips)}</b>
+                    </li>
+                  ))}
+                </ul>
+                <Timer app={app} />
+                {status(app).bad && <span class="status bad">{status(app).text}</span>}
+              </>
+            ) : (
+              <span>🍺 {app.code ? status(app).text : 'GGOverlay'}</span>
+            )}
+          </div>
+        )}
+        <div class="body" hidden={strip}>
         <header>
           <b>🍺 {app.code ? prettyCode(app.code) : 'GGOverlay'}</b>
           <Timer app={app} />
@@ -199,25 +250,42 @@ export function Overlay() {
         )}
         {snap && mode === 'palette' && <Palette rules={snap.game.ruleset.rules} players={snap.game.players} close={() => go('locked')} />}
         </div>
-        {awake && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
+        {awake && !bar && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
       </div>
 
       {awake && side && (
         <div
           class="panel side"
           data-hit
-          style={{ left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }}
+          style={
+            bar
+              ? { left: `${clamp(bar.left + (spot.width * s.scale) / 2 + 8, 0, innerWidth - SIDE_WIDTH)}px`, top: `${bar.top}px`, maxHeight: `${Math.max(160, innerHeight - bar.top - 8)}px` }
+              : { left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }
+          }
         >
           {side === 'sounds' ? <ClipGrid /> : <SpotifyPanel />}
         </div>
       )}
 
-      {snap && mode === 'unlocked' && control && <ControlPanel app={app} close={() => setControl(false)} />}
+      {snap && mode === 'unlocked' && control && (
+        <ControlPanel app={app} close={() => setControl(false)} arrange={() => (setControl(false), setArranging(true))} />
+      )}
+      {snap && mode === 'unlocked' && arranging && (
+        <Arrange
+          game={game}
+          gameName={designFor(game) ? integration(game)!.name : 'manual rulesets'}
+          area={area}
+          spots={{ videos, news, ...(spot.bar && { bar: spot.bar }) }}
+          move={(piece, to) => arrange({ [piece]: to })}
+          reset={() => updateSettings(reset(app.settings.layouts, game, defaults))}
+          done={() => setArranging(false)}
+        />
+      )}
 
-      <DrinkCams />
+      <DrinkCams at={spot.videos ? place(spot.videos, area, { width: 360, height: 190 }, view) : undefined} />
 
       {events.length > 0 && (
-        <div class="splash">
+        <div class="splash" style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
           {events.map((e) => (
             <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
               <strong>{headline(e, snap!.game.players, app.meId)}</strong>

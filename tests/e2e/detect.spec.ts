@@ -65,7 +65,7 @@ test('rules fire from the game log once turned on, and can be undone', async () 
   await control.getByRole('button', { name: 'Disconnect Slay the Spire 2' }).click()
   await expect(strip).toContainText('Ivy: Not set up')
   await control.getByRole('button', { name: /Overlay$/ }).click()
-  await expect(control.getByLabel('Corner')).toBeVisible()
+  await expect(control.getByRole('button', { name: 'Arrange on screen' })).toBeVisible()
   await app.close()
 })
 

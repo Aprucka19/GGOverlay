@@ -1,10 +1,12 @@
 import { desktop } from '../desktop'
 import type { Settings } from '../store'
 
-export function OverlaySettings({ settings: s, change }: { settings: Settings; change: (p: Partial<Settings>) => void }) {
+/** `strip`: this game rests as a top strip, so the corner choices do not apply. */
+export function OverlaySettings({ settings: s, change, strip }: { settings: Settings; change: (p: Partial<Settings>) => void; strip?: boolean }) {
   const mod = desktop?.platform === 'darwin' ? '⌘⇧' : 'Ctrl+Shift+'
   return (
     <div class="settings">
+      {!strip && (
       <label>
         Corner
         <select value={s.corner} onChange={(e) => change({ corner: e.currentTarget.value as Settings['corner'], offsetX: 16, offsetY: 16 })}>
@@ -14,6 +16,7 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
           <option value="br">Bottom right</option>
         </select>
       </label>
+      )}
       <label>
         Size {Math.round(s.scale * 100)}%
         <input type="range" min="0.6" max="1.8" step="0.05" value={s.scale} onInput={(e) => change({ scale: Number(e.currentTarget.value) })} />
@@ -26,9 +29,11 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
         Accent colour
         <input type="color" value={s.accent} onInput={(e) => change({ accent: e.currentTarget.value })} />
       </label>
+      {!strip && (
       <label class="check">
         <input type="checkbox" checked={s.compact} onChange={(e) => change({ compact: e.currentTarget.checked })} /> Scores only when locked
       </label>
+      )}
       <label class="check">
         <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
       </label>

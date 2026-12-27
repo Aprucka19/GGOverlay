@@ -27,7 +27,7 @@ function useIsVideoWindow() {
 }
 
 /** The cameras of whoever is drinking, and the Done button. */
-export function DrinkCams() {
+export function DrinkCams({ at }: { at?: { left: number; top: number } } = {}) {
   const app = useApp()
   const game = app.view?.snap?.game
   const mode = app.settings.cameras
@@ -110,7 +110,12 @@ export function DrinkCams() {
   return (
     <>
       {visible && (
-        <section class={`cams ${isOverlay ? 'floating' : 'card'}`} data-hit aria-label="Drinking now">
+        <section
+          class={`cams ${isOverlay ? 'floating' : 'card'}`}
+          style={at && { left: `${at.left}px`, top: `${at.top}px`, bottom: 'auto' }}
+          data-hit
+          aria-label="Drinking now"
+        >
           <ul>
             {shown.map((p) => {
               const mine = p.id === app.meId

@@ -10,6 +10,7 @@ export interface Desktop {
   platform: string
   setOverlay(visible: boolean): void
   overlayVisible(): Promise<boolean>
+  overlayDisplay(): Promise<{ x: number; y: number; width: number; height: number } | null>
   setInteractive(on: boolean): void
   quit(): void
   currentUpdate(): Promise<Update | null>

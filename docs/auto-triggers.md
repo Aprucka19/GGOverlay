@@ -34,6 +34,22 @@ How the interactions are settled:
 Each desktop player is off until they press **Connect** under Connections, on the game screen or
 from the overlay's settings button. What fired is listed there with Undo.
 
+## Where things sit, per game
+
+`src/overlay/layout.ts` holds a design per game; a manual ruleset keeps the player's own corner
+panel. Each arrangement is saved per computer under its own key, so changing one game's leaves the
+others alone. **Settings → Overlay → Arrange on screen** drags the pieces and can reset them.
+
+For Slay the Spire 2 (measured on a 16:9 combat screen):
+
+- Resting: a wide, short strip with the scores and timer. If the screen has a band above the game's
+  picture (a letterboxed or notched Mac) it sits there; otherwise in the empty stretch of the game's
+  top bar. Waking it opens the full panel downwards, over the game.
+- Drink videos: the open band between the relics and the characters. Announcements just below.
+- Its look (`sts2.css`) is drawn in CSS; no game art or fonts are used.
+
+The design assumes the game is full screen. In a window, drag the pieces into place.
+
 ## Connections
 
 Everyone connects their own game on their own computer. Each computer publishes a small `link`
