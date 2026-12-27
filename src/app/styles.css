@@ -85,7 +85,11 @@ kbd { font: 600 .85em ui-monospace, monospace; border: 1px solid var(--line); bo
 .log li.undone span { text-decoration: line-through; color: var(--muted); }
 
 .toast { display: flex; gap: 12px; align-items: center; background: var(--raise); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; animation: rise .2s ease-out; }
-.page > .toast { position: fixed; z-index: 5; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); justify-content: space-between; }
+.announce { position: fixed; z-index: 25; left: 50%; top: 12px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 8px; }
+.announce .toast { border-width: 2px; box-shadow: 0 8px 30px rgb(0 0 0 / .6); }
+.announce strong { display: block; font-size: 1.5rem; line-height: 1.15; color: var(--accent); }
+.player.picked { border-color: var(--accent); background: #3a2f16; }
+.who { display: flex; flex-wrap: wrap; gap: 4px; }
 @keyframes rise { from { opacity: 0; translate: 0 12px; } }
 .alert { position: fixed; inset: 0; z-index: 30; border: 0; border-radius: 0; background: rgb(14 16 22 / .95); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; font-size: 1.4rem; text-align: center; }
 .alert strong { font-size: clamp(3rem, 16vw, 6rem); line-height: 1; color: var(--accent); animation: rise .25s ease-out; }
@@ -141,15 +145,13 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .panel.side .clips { grid-template-columns: 1fr 1fr; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
 .palette button { width: 100%; text-align: left; }
-.feed { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(560px, 80vw); text-align: center; pointer-events: none; }
-.feed .toast { pointer-events: auto; }
 .recent li { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 3px 0; font-size: .85rem; }
 .recent li.undone span { text-decoration: line-through; color: var(--muted); }
-.splash > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.splash button { pointer-events: auto; text-shadow: none; }
-.feed.top { bottom: auto; top: 8%; }
-.splash { position: absolute; left: 0; right: 0; top: 28%; display: flex; flex-direction: column; align-items: center; pointer-events: none; text-align: center; text-shadow: 0 2px 12px #000, 0 0 4px #000; font-size: 1.5rem; animation: rise .25s ease-out; }
-.splash strong { font-size: 4.5rem; line-height: 1.05; color: var(--accent); }
+.splash { position: absolute; left: 0; right: 0; top: 16%; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; text-align: center; }
+.splash > div { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(720px, 86vw); padding: 12px 26px; background: rgb(14 16 22 / .88); border: 2px solid var(--accent); border-radius: 18px; font-size: 1.4rem; animation: rise .25s ease-out; }
+.splash strong { font-size: 2.6rem; line-height: 1.1; color: var(--accent); }
+.splash .mine strong { font-size: 4rem; }
+.splash button { pointer-events: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .kind { color: var(--accent); font-size: .85rem; }

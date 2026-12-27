@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
-import { describeSips } from '../../core/format'
+import { describeSips, headline } from '../../core/format'
+import { useAnnouncements } from '../announce'
 import { encodeRuleset } from '../../core/share'
-import type { GameEvent } from '../../core/types'
 import { prettyCode } from '../../net/crypto'
-import { act, leave, takeOver, updateSettings, useApp, useNewEvents, type AppState } from '../controller'
+import { act, leave, takeOver, updateSettings, useApp, type AppState } from '../controller'
 import { desktop } from '../desktop'
 import { buzz, chime } from '../fx'
 import { webBase } from '../links'
@@ -56,8 +56,6 @@ function useWakeLock() {
 export function Game({ edit, library }: { edit: (d: Draft) => void; library: () => void }) {
   const app = useApp()
   const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave' | 'sounds'>('')
-  const [alert, setAlert] = useState<{ event: GameEvent; sips: number } | null>(null)
-  const [toast, setToast] = useState<GameEvent | null>(null)
   const [overlayOn, setOverlayOn] = useState(false)
   const snap = app.view?.snap
   useSecondTick()
@@ -68,25 +66,12 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
     return desktop?.onOverlayChange(setOverlayOn)
   }, [])
 
-  useNewEvents(snap?.game.log, (event) => {
-    const sips = event.sips[app.meId]
-    setToast(event)
-    if (sips && event.kind !== 'finish') {
-      setAlert({ event, sips })
-      if (app.settings.sound) chime()
-      buzz()
-    }
+  const { events, dismiss } = useAnnouncements(snap?.game.log, (event) => {
+    if (app.settings.sound && event.kind !== 'finish') chime()
+    if (event.sips[app.meId] && event.kind !== 'finish') buzz()
   })
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 6000)
-    return () => clearTimeout(t)
-  }, [toast?.seq])
-  useEffect(() => {
-    if (!alert) return
-    const t = setTimeout(() => setAlert(null), 8000)
-    return () => clearTimeout(t)
-  }, [alert?.event.seq])
+  // My own penalty takes over the screen; everyone else's is a banner.
+  const alert = events.filter((e) => e.sips[app.meId] && e.kind !== 'finish').at(-1)
 
   const s = status(app)
   const me = snap?.game.players.find((p) => p.id === app.meId)
@@ -151,17 +136,25 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
         </div>
       )}
 
-      {toast && !alert && (
-        <div class="toast" role="alert">
-          <span>{toast.message}</span>
-          {Object.keys(toast.sips).length > 0 && <button onClick={() => (act({ type: 'undo', seq: toast.seq }), setToast(null))}>Undo</button>}
+      {!alert && events.length > 0 && (
+        <div class="announce">
+          {events.map((e) => (
+            <div key={e.seq} class="toast" role="alert">
+              <span class="grow">
+                <strong>{headline(e, snap!.game.players, app.meId)}</strong>
+                {e.message}
+              </span>
+              {Object.keys(e.sips).length > 0 && <button onClick={() => (act({ type: 'undo', seq: e.seq }), dismiss(e.seq))}>Undo</button>}
+              <button class="ghost" aria-label="Dismiss" onClick={() => dismiss(e.seq)}>✕</button>
+            </div>
+          ))}
         </div>
       )}
       {alert && (
-        <button class="alert" onClick={() => setAlert(null)}>
+        <button class="alert" onClick={() => dismiss(alert.seq)}>
           <span>You drink</span>
-          <strong>{describeSips(alert.sips)}</strong>
-          <span>{alert.event.message}</span>
+          <strong>{describeSips(alert.sips[app.meId])}</strong>
+          <span>{alert.message}</span>
           <small>Tap to dismiss</small>
         </button>
       )}

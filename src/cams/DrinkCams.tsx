@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { drinking } from '../core/rounds'
+import { act, sendSignal, updateSettings, useApp } from '../app/controller'
+import { desktop } from '../app/desktop'
+import type { Settings } from '../app/store'
+import { connectRoom, onSignal, sendToRoom } from './bridge'
+import { createMesh, type Mesh } from './mesh'
+import './cams.css'
+
+const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
+if (!isOverlay) connectRoom(sendSignal)
+
+const SIZE = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }
+
+/**
+ * One window per device does the video: the overlay while it is up, otherwise the main window.
+ * A hidden overlay counts as no window at all, so nothing is sent that cannot be seen to be sent.
+ */
+function useIsVideoWindow() {
+  const [active, setActive] = useState(true)
+  useEffect(() => {
+    if (isOverlay) return desktop?.onOverlayShown(setActive)
+    void desktop?.overlayVisible().then((up) => setActive(!up))
+    return desktop?.onOverlayChange((up) => setActive(!up))
+  }, [])
+  return active
+}
+
+/** The cameras of whoever is drinking, and the Done button. */
+export function DrinkCams() {
+  const app = useApp()
+  const game = app.view?.snap?.game
+  const mode = app.settings.cameras
+  const active = useIsVideoWindow()
+  const [, setTick] = useState(0)
+  const [mesh, setMesh] = useState<Mesh | null>(null)
+  const [camera, setCamera] = useState<MediaStream | null>(null)
+  const [problem, setProblem] = useState('')
+  const [hidden, setHidden] = useState(0)
+
+  const rounds = game?.rounds ?? []
+  const tiles = drinking(rounds)
+  const latest = rounds.at(-1)?.seq ?? 0
+  const inGame = !!game?.players.some((p) => p.id === app.meId)
+  const owe = tiles.get(app.meId) === true
+  const players = useRef(game?.players)
+  players.current = game?.players
+
+  const connect = active && inGame && mode !== 'off'
+  useEffect(() => {
+    if (!connect) return
+    const mesh = createMesh({
+      player: app.meId,
+      ice: app.settings.ice,
+      send: sendToRoom,
+      allowed: (id) => !!players.current?.some((p) => p.id === id),
+      onChange: () => setTick((n) => n + 1),
+    })
+    const stop = onSignal(mesh.handle)
+    setMesh(mesh)
+    return () => {
+      stop()
+      mesh.close()
+      setMesh(null)
+    }
+  }, [connect, app.meId, app.code])
+
+  // The camera is only opened while a round I am in is running, so its light tells the truth.
+  const wantCamera = !!mesh && mode === 'share' && tiles.has(app.meId)
+  useEffect(() => {
+    if (!wantCamera) return
+    let stream: MediaStream | undefined
+    let over = false
+    setProblem('')
+    navigator.mediaDevices.getUserMedia({ video: SIZE, audio: false }).then(
+      (s) => {
+        if (over) return s.getTracks().forEach((t) => t.stop())
+        stream = s
+        setCamera(s)
+        mesh!.setTrack(s.getVideoTracks()[0])
+      },
+      (e: Error) => !over && setProblem(cameraProblem(e)),
+    )
+    return () => {
+      over = true
+      mesh!.setTrack(null)
+      stream?.getTracks().forEach((t) => t.stop())
+      setCamera(null)
+    }
+  }, [wantCamera, mesh])
+
+  if (!game) return null
+  const peers = mesh?.peers() ?? new Map()
+  const watching = camera ? [...peers.values()].filter((p) => p.connected).length : 0
+  const shown = game.players.filter((p) => tiles.has(p.id))
+  const visible = shown.length > 0 && (latest !== hidden || !!camera)
+  const done = () => act({ type: 'done' })
+  // Open the camera once when opting in, so the system asks for permission now and not mid-drink.
+  const choose = async (cameras: Settings['cameras']) => {
+    updateSettings({ cameras })
+    setProblem('')
+    if (cameras !== 'share') return
+    try {
+      ;(await navigator.mediaDevices.getUserMedia({ video: SIZE })).getTracks().forEach((t) => t.stop())
+    } catch (e) {
+      setProblem(cameraProblem(e as Error))
+    }
+  }
+
+  return (
+    <>
+      {visible && (
+        <section class={`cams ${isOverlay ? 'floating' : 'card'}`} data-hit aria-label="Drinking now">
+          <ul>
+            {shown.map((p) => {
+              const mine = p.id === app.meId
+              const peer = peers.get(p.id)
+              const stream = mine ? camera : peer?.live ? peer.stream : null
+              const waiting = tiles.get(p.id)
+              return (
+                <li key={p.id} data-player={p.name} class={waiting ? 'waiting' : 'done'}>
+                  {stream ? <Video stream={stream} mirror={mine} /> : <div class="nocam" aria-hidden="true">🍺</div>}
+                  {mine && camera && <b class="live">● {watching ? `LIVE to ${watching}` : 'Camera on'}</b>}
+                  <span>
+                    {p.name} <small>{waiting ? 'drinking…' : '✓ done'}</small>
+                  </span>
+                  {mine && waiting && <button class="primary" onClick={done}>Done</button>}
+                </li>
+              )
+            })}
+          </ul>
+          {problem && <p class="status bad">{problem}</p>}
+          {!camera && (
+            <button class="ghost" onClick={() => setHidden(latest)}>
+              Hide
+            </button>
+          )}
+        </section>
+      )}
+      {!isOverlay && (
+        <div class="page cam-setting">
+          {owe && !visible && <button class="primary" onClick={done}>Done drinking</button>}
+          <label>
+            Drink cameras
+            <select value={mode} onChange={(e) => void choose(e.currentTarget.value as Settings['cameras'])}>
+              <option value="off">Off</option>
+              <option value="watch">Watch others</option>
+              <option value="share">Watch, and show my camera while I drink</option>
+            </select>
+          </label>
+          {problem && !visible && <p class="status bad">{problem}</p>}
+        </div>
+      )}
+    </>
+  )
+}
+
+function cameraProblem(e: Error) {
+  if (e.name === 'NotAllowedError') return 'Camera blocked. Allow it for GGOverlay in your system privacy settings, then restart.'
+  // Windows gives one app the camera unless "Multi-app camera" is on for it.
+  if (e.name === 'NotReadableError') return 'Another app has the camera to itself. On Windows 11, turn on Multi-app camera for it.'
+  return `Camera unavailable (${e.name}).`
+}
+
+function Video({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.srcObject = stream
+  }, [stream])
+  return <video ref={ref} class={mirror ? 'mirror' : ''} autoPlay playsInline muted />
+}

@@ -53,6 +53,10 @@
       "icon": "build/icon.png",
       "identity": "-",
       "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "GGOverlay shows your friends your camera while you owe a drink, only if you turn drink cameras on.",
+        "NSAppleEventsUsageDescription": "GGOverlay shows what Spotify is playing and lets you pause, skip and change its volume."
+      },
       "artifactName": "GGOverlay-Mac-${arch}-${version}.${ext}"
     },
     "linux": {

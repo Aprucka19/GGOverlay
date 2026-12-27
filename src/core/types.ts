@@ -13,6 +13,8 @@ export interface Rule {
   event?: string
 }
 
+import type { Round } from './rounds'
+
 export interface Ruleset {
   format: 'ggoverlay/ruleset'
   version: 2
@@ -72,6 +74,8 @@ export interface GameState {
   cooldowns: Record<string, number>
   /** Detections already counted, by rule, target and place; missing before auto-detect. */
   seen?: Record<string, number>
+  /** Drinks still being drunk; missing from hosts before 2.2. */
+  rounds?: Round[]
   log: GameEvent[]
   seq: number
 }
@@ -82,6 +86,8 @@ export type Action =
   | { type: 'trigger'; ruleId: string; targetId?: string; key?: string }
   | { type: 'link'; link: Link | null }
   | { type: 'finish' }
+  /** The sender has drunk what they owed. */
+  | { type: 'done' }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }
   | { type: 'ruleset'; ruleset: Ruleset }

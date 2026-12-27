@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { apply, newGame, tick, upsertPlayer } from '../../src/core/engine'
+import { drinking, patienceMs } from '../../src/core/rounds'
+import { sanitizeRuleset } from '../../src/core/rulesets'
+import type { Action, GameState } from '../../src/core/types'
+
+const rules = sanitizeRuleset({
+  name: 'T',
+  rules: [
+    { id: 'one', type: 'one', trigger: 'dies', sips: 2 },
+    { id: 'all', type: 'all', trigger: 'wipe', sips: 3 },
+    { id: 'others', type: 'others', trigger: 'clutch', sips: 4 },
+  ],
+})
+const ids = ['a', 'b', 'c', 'd']
+const game = () => ids.reduce((g, id) => upsertPlayer(g, id, id, 1), newGame(rules, 0))
+const act = (g: GameState, actor: string, action: Action, now = 1000) => apply(g, actor, action, now)
+const all = (g: GameState) => act(g, 'a', { type: 'trigger', ruleId: 'all' })
+const one = (g: GameState, targetId: string, now = 1000) => act(g, 'a', { type: 'trigger', ruleId: 'one', targetId }, now)
+const up = (g: GameState) => Object.fromEntries(drinking(g.rounds ?? []))
+
+describe('pending drinks', () => {
+  it('shows one drinker until they press Done', () => {
+    let g = one(game(), 'b')
+    expect(up(g)).toEqual({ b: true })
+    expect(act(g, 'a', { type: 'done' })).toBe(g) // not theirs to press
+    g = act(g, 'b', { type: 'done' })
+    expect(up(g)).toEqual({})
+    expect(act(g, 'b', { type: 'done' })).toBe(g)
+  })
+
+  it('keeps every camera up until everyone has pressed Done', () => {
+    let g = all(game())
+    for (const id of ['a', 'b', 'c']) g = act(g, id, { type: 'done' })
+    expect(up(g)).toEqual({ a: false, b: false, c: false, d: true })
+    g = act(g, 'd', { type: 'done' })
+    expect(up(g)).toEqual({})
+  })
+
+  it('spares the chosen player of an "others" rule', () => {
+    expect(up(act(game(), 'a', { type: 'trigger', ruleId: 'others', targetId: 'b' }))).toEqual({ a: true, c: true, d: true })
+  })
+
+  it('one Done covers everything owed, but a later drink needs another', () => {
+    let g = one(all(game()), 'b')
+    g = act(g, 'b', { type: 'done' })
+    expect(up(g).b).toBe(false)
+    g = one(g, 'b', 60_000)
+    expect(up(g).b).toBe(true)
+  })
+
+  it('stops waiting for someone who never answers or has gone', () => {
+    const g = all(game())
+    expect(tick(g, 1000 + patienceMs(3) - 1, ids)).toBe(g)
+    expect(up(tick(g, 1000 + patienceMs(3), ids))).toEqual({})
+    expect(up(tick(g, 2000, ['a', 'b', 'c']))).toEqual({ a: true, b: true, c: true, d: false })
+    expect(up(tick(g, 2000, []))).toEqual({})
+  })
+
+  it('follows undo, removal and reset', () => {
+    const g = one(game(), 'b')
+    expect(up(act(g, 'a', { type: 'undo', seq: g.seq }))).toEqual({})
+    expect(up(act(g, 'a', { type: 'remove', playerId: 'b' }))).toEqual({})
+    expect(up(act(g, 'a', { type: 'reset' }))).toEqual({})
+  })
+
+  it('does not open a round for finishing a drink', () => {
+    expect(up(act(game(), 'a', { type: 'finish' }))).toEqual({})
+  })
+})

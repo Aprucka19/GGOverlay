@@ -11,6 +11,8 @@ import { loadProfile, saveProfile } from './store'
 import { Sheet } from './ui'
 import { UpdateBanner } from './UpdateBanner'
 import { AutoDetect } from '../detect/AutoDetect'
+import { DrinkCams } from '../cams/DrinkCams'
+import { onDoneKey } from '../cams/hotkey'
 
 export type Page = { name: 'home' } | { name: 'library' } | { name: 'editor'; draft: Draft }
 
@@ -43,6 +45,8 @@ export function App() {
     return () => removeEventListener('hashchange', open)
   }, [])
 
+  useEffect(onDoneKey, [])
+
   const edit = (draft: Draft) => setPage({ name: 'editor', draft })
 
   let screen
@@ -56,6 +60,7 @@ export function App() {
       <UpdateBanner />
       {screen}
       {app.code && <AutoDetect />}
+      {app.code && <DrinkCams />}
       {app.view?.ended && (
         <Sheet title="Game over" onClose={() => void leave()}>
           <p>The host ended the game.</p>

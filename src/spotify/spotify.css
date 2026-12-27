@@ -1,0 +1,8 @@
+.spotify { display: flex; flex-direction: column; gap: 8px; }
+.spotify .track { display: flex; gap: 10px; align-items: center; }
+.spotify .track img { width: 76px; height: 76px; border-radius: 4px; }
+.spotify .track p { display: flex; flex-direction: column; min-width: 0; }
+.spotify progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.spotify .times { display: flex; justify-content: space-between; margin-top: -6px; }
+.spotify .controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.spotify .muted { font-size: .8rem; }

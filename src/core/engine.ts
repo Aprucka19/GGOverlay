@@ -1,6 +1,7 @@
 import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
 import { cleanName, sanitizeRuleset } from './rulesets'
+import { expireRounds, finishDrinking, openRound, removeDrinker } from './rounds'
 
 export const SIPS_PER_DRINK = 20
 export const COOLDOWN_MS = 10_000
@@ -38,7 +39,9 @@ export function upsertPlayer(state: GameState, id: string, name: string, modifie
 function record(state: GameState, now: number, event: Omit<GameEvent, 'seq' | 'at'>): GameState {
   const seq = state.seq + 1
   const players = state.players.map((p) => (event.sips[p.id] ? { ...p, sips: p.sips + event.sips[p.id] } : p))
-  return { ...state, seq, players, log: [...state.log, { ...event, seq, at: now }].slice(-LOG_LIMIT) }
+  const drinks = event.kind === 'rule' || event.kind === 'pace'
+  const rounds = drinks ? openRound(state.rounds ?? [], seq, now, event.sips) : state.rounds
+  return { ...state, seq, players, rounds, log: [...state.log, { ...event, seq, at: now }].slice(-LOG_LIMIT) }
 }
 
 const scaled = (sips: number, p: Player) => Math.max(1, Math.round(sips * p.modifier))
@@ -126,18 +129,23 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
         sips: { [me.id]: sips },
       })
     }
+    case 'done': {
+      const rounds = finishDrinking(state.rounds ?? [], [actorId])
+      return rounds === (state.rounds ?? rounds) ? state : { ...state, rounds }
+    }
     case 'undo': {
       const event = state.log.find((e) => e.seq === action.seq)
       if (!event || event.undone || !Object.keys(event.sips).length) return state
       return {
         ...state,
         cooldowns: {},
+        rounds: state.rounds?.filter((r) => r.seq !== action.seq),
         players: state.players.map((p) => ({ ...p, sips: Math.max(0, p.sips - (event.sips[p.id] ?? 0)) })),
         log: state.log.map((e) => (e.seq === action.seq ? { ...e, undone: true } : e)),
       }
     }
     case 'remove':
-      return { ...state, players: state.players.filter((p) => p.id !== action.playerId) }
+      return { ...state, players: state.players.filter((p) => p.id !== action.playerId), rounds: removeDrinker(state.rounds ?? [], action.playerId) }
     case 'ruleset': {
       const ruleset = sanitizeRuleset(action.ruleset)
       const players = state.players.map((p) => ({ ...p, joinedPaceHits: 0, joinedCounters: {} }))
@@ -146,7 +154,7 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
     }
     case 'reset': {
       const players = state.players.map((p) => ({ ...p, sips: 0, joinedPaceHits: 0, joinedCounters: {} }))
-      const next = { ...state, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now, log: [] }
+      const next = { ...state, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now, log: [], rounds: [] }
       return record(next, now, { kind: 'info', message: 'New round. Counts reset.', sips: {} })
     }
     default:
@@ -155,7 +163,11 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
 }
 
 /** Fires the time-based pace check when another interval has passed. */
-export function tick(state: GameState, now: number): GameState {
+export function tick(state: GameState, now: number, online?: string[]): GameState {
+  if (state.rounds?.length) {
+    const rounds = expireRounds(state.rounds, now, online)
+    if (rounds !== state.rounds) state = { ...state, rounds }
+  }
   const pace = state.ruleset.pace
   if (!pace) return state
   const due = Math.floor((now - state.startedAt) / (pace.minutes * 60_000))

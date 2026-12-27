@@ -3,6 +3,7 @@ import type { Action, GameEvent, Ruleset } from '../core/types'
 import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
 import { desktop } from './desktop'
+import { receiveSignal } from '../cams/bridge'
 import { getClip, playClip, saveClip } from '../sounds/clips'
 import { createSession, type Session, type SessionView } from '../net/session'
 import { loadLastRoom, loadProfile, loadSettings, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
@@ -86,6 +87,7 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
     profile: loadProfile(),
     version: __APP_VERSION__,
     sounds: { get: getClip, save: saveClip, play: (clip) => playClip(clip, state.settings.soundboard) },
+    onSignal: receiveSignal,
     connect: (onData, onStatus) => connectRelays(relays, keys.topic, onData, onStatus),
     onChange(view) {
       // Remember the room so a refresh or crash can pick up where it left off.
@@ -109,6 +111,7 @@ export function resumeGame() {
   if (room) return start(room.code, room.snap ? { resume: room.snap } : undefined)
 }
 export const takeOver = () => session?.takeOver()
+export const sendSignal = (data: unknown) => session?.signal(data)
 
 export async function leave(end = false) {
   desktop?.setOverlay(false)

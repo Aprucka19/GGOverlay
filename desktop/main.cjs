@@ -3,6 +3,7 @@ const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
 const detect = require('./detect/index.cjs')
+const spotify = require('./spotify.cjs')
 
 const page = path.join(__dirname, '..', 'dist', 'index.html')
 const icon = path.join(__dirname, '..', 'dist', 'icon.png')
@@ -73,6 +74,7 @@ function createOverlay() {
   overlay.once('ready-to-show', () => overlay.showInactive())
   overlay.on('closed', () => {
     overlay = null
+    if (!quitting) setAccessory(false)
     interactive = false
     clearInterval(keepOnTop)
     clearInterval(watchCursor)
@@ -109,9 +111,22 @@ function followCursor() {
   }
 }
 
+/**
+ * A regular Mac app that gets clicked is brought forward, and macOS slides to the desktop its main
+ * window is on, away from a fullscreen game. An accessory app (no Dock icon) is left where it is, so
+ * we are one for as long as the overlay is up. The tray icon still opens the main window.
+ */
+function setAccessory(on) {
+  if (process.platform !== 'darwin') return
+  app.setActivationPolicy(on ? 'accessory' : 'regular')
+  if (!on) app.dock?.show()
+}
+
 function setOverlay(visible) {
-  if (visible && !overlay) createOverlay()
-  else if (!visible && overlay) overlay.destroy()
+  if (visible && !overlay) {
+    setAccessory(true)
+    createOverlay()
+  } else if (!visible && overlay) overlay.destroy()
   updateTray()
 }
 
@@ -143,7 +158,11 @@ function toggleHidden() {
   if (overlay.isVisible()) {
     command('passive')
     overlay.hide()
-  } else overlay.showInactive()
+    overlay.webContents.send('overlay:shown', false)
+  } else {
+    overlay.showInactive()
+    overlay.webContents.send('overlay:shown', true)
+  }
 }
 
 function updateTray() {
@@ -178,10 +197,12 @@ else {
       'CommandOrControl+Shift+K': () => command('palette'),
       'CommandOrControl+Shift+G': () => command('toggle'),
       'CommandOrControl+Shift+H': toggleHidden,
+      'CommandOrControl+Shift+D': () => main?.webContents.send('drink:done'),
     }
     for (const [keys, run] of Object.entries(shortcuts))
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
+    spotify.register(ipcMain)
     ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)

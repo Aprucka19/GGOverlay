@@ -1,3 +1,5 @@
+import type { GameEvent } from './types'
+
 export function describeSips(n: number): string {
   const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`
   if (n < 20) return plural(n, 'sip')
@@ -20,4 +22,16 @@ export function clock(ms: number): string {
   const mm = String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0')
   const ss = String(s % 60).padStart(2, '0')
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
+/** The big line of an announcement: who drinks, and how much when it is the same for all of them. */
+export function headline(event: GameEvent, players: { id: string; name: string }[], meId: string): string {
+  const mine = event.sips[meId]
+  if (mine) return `You drink ${describeSips(mine)}`
+  const drinkers = players.filter((p) => event.sips[p.id])
+  if (!drinkers.length) return 'Heads up'
+  const amounts = new Set(drinkers.map((p) => event.sips[p.id]))
+  const amount = amounts.size === 1 ? ` ${describeSips(event.sips[drinkers[0].id])}` : ''
+  if (drinkers.length === players.length && players.length > 1) return `Everyone drinks${amount}`
+  return `${drinkers.map((p) => p.name).join(' & ')} ${drinkers.length === 1 ? 'drinks' : 'drink'}${amount}`
 }
