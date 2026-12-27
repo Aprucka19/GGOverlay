@@ -1,4 +1,4 @@
-import type { Action, GameEvent, GameState, Player, Rule, Ruleset } from './types'
+import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
 import { cleanName, sanitizeRuleset } from './rulesets'
 
@@ -90,6 +90,14 @@ function fire(state: GameState, rule: Rule, targetId: string | undefined, now: n
   return record(cooled, now, { kind: 'rule', message, sips, ...(detected && { auto: true }) })
 }
 
+/** Another device sends this, so keep only what we know, at a sensible size. */
+function cleanLink(link: Link | null): Link | undefined {
+  if (!link || typeof link.game !== 'string' || !link.game) return undefined
+  const state = link.state === 'connected' || link.state === 'problem' ? link.state : 'waiting'
+  const note = typeof link.note === 'string' ? link.note.slice(0, 160) : ''
+  return { game: link.game.slice(0, 24), state, screen: !!link.screen, mates: !!link.mates, ...(note && { note }) }
+}
+
 /** `actorId` is the player who asked for the action. */
 export function apply(state: GameState, actorId: string, action: Action, now: number): GameState {
   switch (action.type) {
@@ -99,6 +107,12 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       const rule = state.ruleset.rules.find((r) => r.id === action.ruleId)
       const detected = typeof action.key === 'string' ? action.key.slice(0, 80) : undefined
       return rule ? fire(state, rule, action.targetId, now, detected) : state
+    }
+    case 'link': {
+      const me = state.players.find((p) => p.id === actorId)
+      const link = cleanLink(action.link)
+      if (!me || JSON.stringify(me.link) === JSON.stringify(link)) return state
+      return { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, link } : p)) }
     }
     case 'finish': {
       const me = state.players.find((p) => p.id === actorId)

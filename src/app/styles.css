@@ -133,6 +133,11 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
 .clips button { width: 100%; text-align: left; }
 .panel.side { width: 320px; }
+.panel.control { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 82vh; padding: 14px; z-index: 2; }
+.panel.control .body { gap: 10px; }
+.panel.control .tabs button { padding: 4px 6px; white-space: nowrap; }
+.panel.control summary { min-height: 34px; }
+.center-text { text-align: center; }
 .panel.side .clips { grid-template-columns: 1fr 1fr; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
 .palette button { width: 100%; text-align: left; }

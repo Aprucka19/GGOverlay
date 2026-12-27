@@ -1,99 +1,66 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { act, useApp } from '../app/controller'
+import type { Link } from '../core/types'
 import { toAction } from './autofire'
-import { GAMES, ruleFor, type Detection } from './games'
-import './detect.css'
+import { useConfig, type Config } from './config'
+import type { Detection } from './games'
 
-interface Config {
-  game: string
-  screen: boolean
-  mates: boolean
-}
 interface DetectApi {
   set(config: Config | null): void
   onEvent(cb: (found: Detection) => void): () => void
   onStatus(cb: (text: string) => void): () => void
+  onRunning(cb: (running: boolean) => void): () => void
 }
-const api: DetectApi | undefined = (globalThis as any).ggDetect
+/** Only the desktop app can watch a game. */
+export const detectApi: DetectApi | undefined = (globalThis as any).ggDetect
 
-const KEY = 'gg.detect'
-const load = (): Config => {
-  try {
-    return { game: '', screen: false, mates: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-  } catch {
-    return { game: '', screen: false, mates: false }
-  }
-}
-
-/** Desktop only, during a game: opt in to rules firing by themselves, and see and undo what did. */
+/**
+ * Draws nothing. Lives in the app window for as long as a game is open: runs this computer's
+ * detector, turns what it sees into rules, and tells the table whether we are connected.
+ */
 export function AutoDetect() {
   const app = useApp()
-  const [config, setConfig] = useState(load)
+  const [config] = useConfig()
   const [problem, setProblem] = useState('')
+  const [running, setRunning] = useState(false)
   const latest = useRef(app)
   latest.current = app
-  const game = GAMES.find((g) => g.id === config.game)
-
-  const change = (patch: Partial<Config>) => {
-    const next = { ...config, ...patch }
-    localStorage.setItem(KEY, JSON.stringify(next))
-    setConfig(next)
-    setProblem('')
-  }
 
   useEffect(() => {
-    if (!api) return
-    const offEvent = api.onEvent((found) => {
+    if (!detectApi) return
+    const offEvent = detectApi.onEvent((found) => {
       const { view, meId } = latest.current
       const action = view?.snap && toAction(found, view.snap.game, meId)
       if (action) act(action)
     })
-    const offStatus = api.onStatus(setProblem)
-    return () => (offEvent(), offStatus())
+    const offStatus = detectApi.onStatus(setProblem)
+    const offRunning = detectApi.onRunning(setRunning)
+    return () => (offEvent(), offStatus(), offRunning())
   }, [])
 
   useEffect(() => {
-    api?.set(config.game ? config : null)
-    return () => api?.set(null)
+    setProblem('')
+    setRunning(false)
+    detectApi?.set(config.game ? config : null)
+    return () => detectApi?.set(null)
   }, [config.game, config.screen, config.mates])
 
-  const snap = app.view?.snap
-  if (!api || !snap) return null
-  const bound = game ? game.bindings.filter((b) => ruleFor(game, b.event, snap.game.ruleset)).length : 0
-  const fired = snap.game.log.filter((e) => e.auto).slice(-5).reverse()
+  const me = app.view?.snap?.game.players.find((p) => p.id === app.meId)
+  const link: Link | null = config.game
+    ? {
+        game: config.game,
+        state: !running ? 'waiting' : problem ? 'problem' : 'connected',
+        screen: config.screen,
+        mates: config.mates,
+        ...(running && problem && { note: problem }),
+      }
+    : null
+  const mine = JSON.stringify(link)
+  const theirs = JSON.stringify(me?.link ?? null)
+  useEffect(() => {
+    // A browser (such as a phone used as a remote) must not overwrite what the computer says.
+    if (detectApi && me && mine !== theirs) act({ type: 'link', link })
+  }, [mine, theirs, !!me])
 
-  return (
-    <details class="auto-detect">
-      <summary>Auto-detect: {game ? `${game.name}, ${bound} of ${snap.game.ruleset.rules.length} rules` : 'off'}</summary>
-      <label>
-        Game on this computer
-        <select value={config.game} onChange={(e) => change({ game: e.currentTarget.value })}>
-          <option value="">Off</option>
-          {GAMES.map((g) => <option value={g.id}>{g.name}</option>)}
-        </select>
-      </label>
-      {game && (
-        <>
-          <p class="muted">Reads the game's own log and save on this computer. Only the rule that fired is shared.</p>
-          <label class="check">
-            <input type="checkbox" checked={config.screen} onChange={(e) => change({ screen: e.currentTarget.checked })} />
-            <span>Also read my HP from the game window (Mac, experimental). Pictures are never saved or sent.</span>
-          </label>
-          <label class="check">
-            <input type="checkbox" checked={config.mates} onChange={(e) => change({ mates: e.currentTarget.checked })} />
-            <span>When hosting, also report my teammate's curses, untouched fights and lost throws</span>
-          </label>
-          {problem && <p class="muted">{problem}</p>}
-          <ul class="plain">
-            {fired.map((e) => (
-              <li class="row">
-                <span class="grow">{e.undone ? <s>{e.message}</s> : e.message}</span>
-                {!e.undone && <button onClick={() => act({ type: 'undo', seq: e.seq })}>Undo</button>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </details>
-  )
+  return null
 }

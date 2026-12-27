@@ -1,5 +1,12 @@
-.auto-detect { max-width: 900px; margin: 0 auto; padding: 8px 16px 16px; }
-.auto-detect summary { cursor: pointer; }
-.auto-detect[open] summary { margin-bottom: 8px; }
-.auto-detect .check { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; text-align: left; }
-.auto-detect .check input { width: auto; flex: none; margin-top: 4px; }
+.connections-strip { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; text-align: left; }
+.connections-strip .cta { margin-left: auto; color: var(--accent); }
+.chip { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; font-size: .9rem; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.connected { background: #4ad66d; }
+.dot.waiting { background: var(--accent); }
+.dot.problem { background: var(--danger); }
+.dot.away { background: transparent; border: 2px solid var(--muted); }
+.connections, .your-game { display: flex; flex-direction: column; gap: 10px; }
+.connections .people li { border-left: 4px solid var(--who); padding: 2px 10px; }
+.connections .check { align-items: flex-start; text-align: left; }
+.connections .check input { width: auto; flex: none; margin-top: 4px; }

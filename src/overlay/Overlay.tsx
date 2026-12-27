@@ -8,6 +8,7 @@ import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
 import { ClipGrid } from '../app/screens/Soundboard'
+import { ControlPanel } from './ControlPanel'
 
 /** hover: woken by the mouse. unlocked and palette: opened with a hotkey. */
 type Mode = 'locked' | 'hover' | 'unlocked' | 'palette'
@@ -21,6 +22,7 @@ export function Overlay() {
   const snap = app.view?.snap
   const s = app.settings
   const [sounds, setSounds] = useState(false)
+  const [control, setControl] = useState(false)
   useSecondTick()
 
   const awake = mode !== 'locked'
@@ -134,6 +136,19 @@ export function Overlay() {
             </button>
           )}
         </header>
+        {snap && awake && (
+          <button
+            class={control ? 'primary' : ''}
+            aria-expanded={control}
+            onClick={() => {
+              // Hovering never takes the keyboard; the settings need it, so unlock first.
+              if (!control) go('unlocked')
+              setControl(!control)
+            }}
+          >
+            ⚙️ Settings &amp; connections
+          </button>
+        )}
         {!snap && <p class="muted">{app.code ? status(app).text : 'Host or join a game in the main window.'}</p>}
         {snap && status(app).bad && <p class="status bad">{status(app).text}</p>}
 
@@ -184,6 +199,8 @@ export function Overlay() {
           <ClipGrid />
         </div>
       )}
+
+      {snap && mode === 'unlocked' && control && <ControlPanel app={app} close={() => setControl(false)} />}
 
       <div class={`feed ${bottom ? 'top' : ''}`}>
         {toasts.map((t) => (

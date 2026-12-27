@@ -239,3 +239,35 @@ describe('firing what was detected', () => {
     expect(toAction(found, upsertPlayer(table(), 'c', 'Cat', 1), 'a')).toBeNull()
   })
 })
+
+describe('connections', () => {
+  const link = { game: 'sts2', state: 'connected' as const, screen: true, mates: false }
+  const base = () => upsertPlayer(upsertPlayer(newGame(sanitizeRuleset({ name: 'x', rules: [{ id: 'r', type: 'all', trigger: 'x', message: 'x', sips: 1 }] }), 0), 'a', 'Al', 1), 'b', 'Bo', 1)
+
+  it('records each player separately and survives a rename', () => {
+    let state = apply(base(), 'a', { type: 'link', link }, 1)
+    state = apply(state, 'b', { type: 'link', link: { ...link, state: 'waiting' } }, 2)
+    state = upsertPlayer(state, 'a', 'Alex', 1)
+    expect(state.players.map((p) => p.link?.state)).toEqual(['connected', 'waiting'])
+    expect(apply(state, 'a', { type: 'link', link: null }, 3).players[0].link).toBeUndefined()
+  })
+
+  it('ignores repeats, strangers and junk from another device', () => {
+    const state = apply(base(), 'a', { type: 'link', link }, 1)
+    expect(apply(state, 'a', { type: 'link', link }, 2)).toBe(state)
+    expect(apply(state, 'z', { type: 'link', link }, 2)).toBe(state)
+    const junk = apply(state, 'b', { type: 'link', link: { game: 'g'.repeat(99), state: 'x', note: 'n'.repeat(999) } as never }, 2)
+    expect(junk.players[1].link).toMatchObject({ state: 'waiting', screen: false })
+    expect(junk.players[1].link!.game).toHaveLength(24)
+    expect(junk.players[1].link!.note).toHaveLength(160)
+  })
+
+  it('finds the game process on each platform', () => {
+    const { listed } = require('../../desktop/detect/running.cjs')
+    const names = ['Slay the Spire 2', 'SlayTheSpire2', 'SlayTheSpire2.exe']
+    expect(listed('launchd\nSlay the Spire 2\n', names, 'darwin')).toBe(true)
+    expect(listed('"SlayTheSpire2.exe","12","Console","1","9 K"\r\n', names, 'win32')).toBe(true)
+    expect(listed('Slay the Spire \n', names, 'linux')).toBe(true)
+    expect(listed('steam\n', names, 'darwin')).toBe(false)
+  })
+})

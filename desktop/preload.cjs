@@ -35,4 +35,5 @@ contextBridge.exposeInMainWorld('ggDetect', {
   set: (config) => ipcRenderer.send('detect:set', config),
   onEvent: listen('detect:event'),
   onStatus: listen('detect:status'),
+  onRunning: listen('detect:running'),
 })

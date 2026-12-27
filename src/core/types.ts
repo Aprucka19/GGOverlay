@@ -22,6 +22,18 @@ export interface Ruleset {
   rules: Rule[]
 }
 
+/** How a player's computer is hooked up to their game, so the table can see who is set up. */
+export interface Link {
+  game: string
+  /** waiting: set up, but the game is not running. */
+  state: 'waiting' | 'connected' | 'problem'
+  /** HP is also read from the game window. */
+  screen: boolean
+  /** Also reports the teammate's events. */
+  mates: boolean
+  note?: string
+}
+
 export interface Player {
   id: string
   name: string
@@ -31,6 +43,8 @@ export interface Player {
   /** Pace counters at the moment of joining, so latecomers are not made to catch up. */
   joinedPaceHits: number
   joinedCounters: Record<string, number>
+  /** Absent until they connect a game. */
+  link?: Link
 }
 
 export interface GameEvent {
@@ -62,6 +76,7 @@ export type Action =
   | { type: 'profile'; name: string; modifier: number }
   /** `key` marks a detection, naming the moment so several machines can report it. */
   | { type: 'trigger'; ruleId: string; targetId?: string; key?: string }
+  | { type: 'link'; link: Link | null }
   | { type: 'finish' }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }

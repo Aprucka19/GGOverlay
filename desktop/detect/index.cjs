@@ -6,9 +6,12 @@
  * list it here, and add its bindings in src/detect/games.ts.
  */
 const path = require('node:path')
+const { watchRunning } = require('./running.cjs')
 
 /** `GG_DETECT_DEBUG=1` prints what was detected and read, for checking against the game. */
 const debug = process.env.GG_DETECT_DEBUG ? (...parts) => console.log(new Date().toISOString().slice(11, 23), 'detect', ...parts) : () => {}
+
+const PROCESSES = { sts2: ['Slay the Spire 2', 'SlayTheSpire2', 'SlayTheSpire2.exe'] }
 
 const SOURCES = {
   sts2: (options) => {
@@ -24,12 +27,15 @@ const SOURCES = {
 
 function register({ app, ipcMain, target }) {
   let source = null
+  let unwatch = null
   const send = (channel, value) => {
     const window = target()
     if (window && !window.isDestroyed()) window.webContents.send(channel, value)
   }
   const stop = () => {
     source?.close()
+    unwatch?.()
+    unwatch = null
     source = null
   }
 
@@ -39,6 +45,10 @@ function register({ app, ipcMain, target }) {
     debug('set', JSON.stringify(config))
     const create = config && SOURCES[config.game]
     if (!create) return
+    unwatch = watchRunning(PROCESSES[config.game] ?? [], (running) => {
+      debug('running', running)
+      send('detect:running', running)
+    })
     source = create({
       mates: !!config.mates,
       screen: !!config.screen,
