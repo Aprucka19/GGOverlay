@@ -1,3 +1,4 @@
+import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Ruleset } from '../core/types'
 import { DEFAULT_RELAYS } from '../net/relay'
@@ -68,6 +69,20 @@ export interface Settings {
   cameras: 'off' | 'watch' | 'share'
   /** STUN and TURN servers for the cameras. */
   ice: RTCIceServer[]
+  /** Camera tile width in pixels, and the strip's opacity in the overlay. */
+  camSize: number
+  camOpacity: number
+  /** Where the overlay's camera strip sits: 0 to 1 of the free space, from the left and the bottom. */
+  camX: number
+  camY: number
+  /** Announcements: seconds on screen; in the overlay also their size and how far down they sit. */
+  popupSeconds: number
+  popupScale: number
+  popupY: number
+  /** How far the Spotify skip buttons jump. */
+  skipSeconds: number
+  /** The game rules to start with when this device hosts. */
+  game: GameOptions
   relays: string[]
   /** Extra ruleset sources: URLs of an index.json or GitHub repositories. */
   sources: string[]
@@ -88,6 +103,15 @@ export const defaults: Settings = {
   wiggle: true,
   cameras: 'off',
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
+  camSize: 156,
+  camOpacity: 1,
+  camX: 0.5,
+  camY: 0.02,
+  popupSeconds: 10,
+  popupScale: 1,
+  popupY: 0.16,
+  skipSeconds: 15,
+  game: DEFAULT_OPTIONS,
   relays: DEFAULT_RELAYS,
   sources: [],
 }
@@ -95,6 +119,19 @@ export const loadSettings = (): Settings => {
   const s = { ...defaults, ...read<Partial<Settings>>('settings', {}) }
   return relayOverride ? { ...s, relays: relayOverride } : s
 }
+/** Smallest, largest and step of each adjustable number. */
+export const LIMITS = {
+  camSize: [96, 320, 4],
+  camOpacity: [0.3, 1, 0.05],
+  popupSeconds: [3, 30, 1],
+  popupScale: [0.5, 1.6, 0.05],
+  popupY: [0.02, 0.7, 0.01],
+  skipSeconds: [5, 60, 5],
+  soundboard: [0, 1, 0.05],
+} as const
+
+/** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */
+export const resetSettings = ({ cameras, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, game, relays, sources, ice })
 export const saveSettings = (s: Settings) => write('settings', s)
 
 export interface LastRoom {

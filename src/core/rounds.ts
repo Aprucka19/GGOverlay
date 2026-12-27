@@ -12,16 +12,36 @@ export interface Round {
   done: string[]
 }
 
+/** How this game handles drinks. The host sets it, so every screen agrees on who is still drinking. */
+export interface GameOptions {
+  /** Track who is still drinking, with cameras and a Done button. */
+  drinkCheck: boolean
+  /** How long to wait for Done; 0 is automatic, longer for bigger drinks. */
+  waitSeconds: number
+}
+export const DEFAULT_OPTIONS: GameOptions = { drinkCheck: true, waitSeconds: 0 }
+
+export function sanitizeOptions(o: Partial<GameOptions> | undefined): GameOptions {
+  const wait = Math.round(Number(o?.waitSeconds))
+  return { drinkCheck: o?.drinkCheck !== false, waitSeconds: wait > 0 ? Math.min(600, Math.max(15, wait)) : 0 }
+}
+
 const MAX_ROUNDS = 10
 /** A minute, plus a few seconds a sip, but never more than three minutes. */
 export const patienceMs = (sips: number) => Math.min(180, 60 + 3 * sips) * 1000
 
 const open = (rounds: Round[]) => rounds.filter((r) => r.drinkers.some((id) => !r.done.includes(id)))
 
-export function openRound(rounds: Round[], seq: number, now: number, sips: Record<string, number>): Round[] {
+export function openRound(
+  rounds: Round[],
+  seq: number,
+  now: number,
+  sips: Record<string, number>,
+  options: GameOptions = DEFAULT_OPTIONS,
+): Round[] {
   const drinkers = Object.keys(sips)
-  if (!drinkers.length) return rounds
-  const until = now + patienceMs(Math.max(...Object.values(sips)))
+  if (!drinkers.length || !options.drinkCheck) return rounds
+  const until = now + (options.waitSeconds * 1000 || patienceMs(Math.max(...Object.values(sips))))
   return [...rounds, { seq, until, drinkers, done: [] }].slice(-MAX_ROUNDS)
 }
 

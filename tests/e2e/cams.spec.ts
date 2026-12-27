@@ -5,6 +5,12 @@ test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-
 
 const errors: string[] = []
 
+async function setCameras(page: Page, mode: string) {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Drink cameras').selectOption(mode)
+  await page.getByRole('button', { name: 'Close' }).click()
+}
+
 async function player(page: Page, name: string, mode: string, code = '') {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text()))
@@ -23,7 +29,7 @@ async function player(page: Page, name: string, mode: string, code = '') {
   await page.goto(`/?profile=${name}&relays=ws://localhost:7447${code && `#join=${code}`}`)
   await page.getByLabel('Your name').fill(name)
   await page.getByRole('button', { name: code ? 'Join' : 'Host game' }).click()
-  await page.getByLabel('Drink cameras').selectOption(mode)
+  await setCameras(page, mode)
 }
 
 /** How many open links have a camera attached, and the video bytes sent so far. */
@@ -68,6 +74,9 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
   await expect(watcher.locator('.cams li[data-player="Wes"] video')).toHaveCount(0)
   if (process.env.SHOTS) await host.screenshot({ path: `${process.env.SHOTS}/cams.png`, fullPage: true })
 
+  // The strip cannot be hidden while it holds a Done button you still owe.
+  await expect(watcher.locator('.cams').getByRole('button', { name: 'Hide' })).toHaveCount(0)
+
   // Done is in reach without scrolling, on a phone-sized screen too.
   await host.setViewportSize({ width: 375, height: 640 })
   await expect(host.locator('.cams').getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
@@ -95,7 +104,7 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
 
   // Turning cameras off mid-drink hangs up.
   await guest.locator('.alert').click()
-  await guest.getByLabel('Drink cameras').selectOption('off')
+  await setCameras(guest, 'off')
   await expect(host.locator('.cams li video')).toHaveCount(0)
   await expect(host.locator('.cams li')).toContainText('Gus')
   expect(errors).toEqual([])

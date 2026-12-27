@@ -1,0 +1,2 @@
+.settings-screen, .settings-screen section { display: flex; flex-direction: column; gap: 12px; }
+.settings-screen section { border-bottom: 1px solid var(--line); padding-bottom: 14px; }

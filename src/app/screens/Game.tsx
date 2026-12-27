@@ -3,7 +3,7 @@ import { describeSips, headline } from '../../core/format'
 import { useAnnouncements } from '../announce'
 import { encodeRuleset } from '../../core/share'
 import { prettyCode } from '../../net/crypto'
-import { act, leave, takeOver, updateSettings, useApp, type AppState } from '../controller'
+import { act, leave, takeOver, useApp, type AppState } from '../controller'
 import { desktop } from '../desktop'
 import { buzz, chime } from '../fx'
 import { webBase } from '../links'
@@ -13,7 +13,7 @@ import { CopyButton, Qr, Sheet } from '../ui'
 import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
 import { Modifier } from './Modifier'
-import { OverlaySettings } from './OverlaySettings'
+import { SettingsScreen } from '../../settings/SettingsScreen'
 import { Soundboard } from './Soundboard'
 
 const HOST_LOST_MS = 20_000
@@ -54,7 +54,7 @@ function useWakeLock() {
 
 export function Game({ edit, library }: { edit: (d: Draft) => void; library: () => void }) {
   const app = useApp()
-  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave' | 'sounds'>('')
+  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'settings' | 'leave' | 'sounds'>('')
   const [overlayOn, setOverlayOn] = useState(false)
   const snap = app.view?.snap
   useSecondTick()
@@ -114,7 +114,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
             <button onClick={() => setSheet('me')}>👤 Me</button>
             <button onClick={() => setSheet('rules')}>📚 Rules</button>
             {desktop && <button class={overlayOn ? 'primary' : ''} onClick={toggleOverlay}>🖥️ Overlay {overlayOn ? 'on' : 'off'}</button>}
-            {desktop && <button onClick={() => setSheet('overlay')}>⚙️</button>}
+            <button aria-label="Settings" onClick={() => setSheet('settings')}>⚙️</button>
           </div>
           <ul class="log">
             {[...snap.game.log].reverse().map((e) => (
@@ -219,9 +219,9 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           )}
         </Sheet>
       )}
-      {sheet === 'overlay' && (
-        <Sheet title="Overlay" onClose={() => setSheet('')}>
-          <OverlaySettings settings={app.settings} change={updateSettings} />
+      {sheet === 'settings' && (
+        <Sheet title="Settings" onClose={() => setSheet('')}>
+          <SettingsScreen />
         </Sheet>
       )}
       {sheet === 'leave' && (

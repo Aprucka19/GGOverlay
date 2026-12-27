@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import type { GameOptions } from '../core/rounds'
 import type { Action, GameEvent, Ruleset } from '../core/types'
 import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
@@ -62,6 +63,12 @@ export function act(action: Action) {
   session?.act(action)
 }
 
+/** Host only: change this game's rules, and remember them for the next one. */
+export function setGameOptions(options: GameOptions) {
+  updateSettings({ game: options })
+  act({ type: 'options', options })
+}
+
 export async function playSound(id: string) {
   if (isOverlay) return channel.postMessage({ to: 'main', sound: id } satisfies Message)
   const clip = await getClip(id)
@@ -104,7 +111,10 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
   set({ view: session.view() })
 }
 
-export const hostGame = (ruleset: Ruleset) => start(newRoomCode(), { ruleset })
+export async function hostGame(ruleset: Ruleset) {
+  await start(newRoomCode(), { ruleset })
+  act({ type: 'options', options: state.settings.game })
+}
 export const joinGame = (code: string) => start(code, undefined)
 export function resumeGame() {
   const room = loadLastRoom()

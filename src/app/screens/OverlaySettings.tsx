@@ -30,9 +30,6 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
         <input type="checkbox" checked={s.compact} onChange={(e) => change({ compact: e.currentTarget.checked })} /> Scores only when locked
       </label>
       <label class="check">
-        <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
-      </label>
-      <label class="check">
         <input type="checkbox" checked={s.wiggle} onChange={(e) => change({ wiggle: e.currentTarget.checked })} /> Wiggle the mouse over the overlay to use it
       </label>
       <p class="muted">

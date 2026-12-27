@@ -5,6 +5,8 @@ import type { GameEvent, Rule } from '../core/types'
 import { prettyCode } from '../net/crypto'
 import { act, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
+import { clamp, useGrip } from '../app/grip'
+import { useJustChanged } from '../app/useJustChanged'
 import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
@@ -27,6 +29,7 @@ export function Overlay() {
   /** Which box is open beside the panel. */
   const [side, setSide] = useState<'' | 'sounds' | 'spotify'>('')
   useSecondTick()
+  const adjustingPopups = useJustChanged(`${s.popupScale} ${s.popupY}`)
 
   const awake = mode !== 'locked'
   const go = (next: Mode) => {
@@ -56,7 +59,7 @@ export function Overlay() {
       const r = el.getBoundingClientRect()
       return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
     })
-    const areas = { rects, wiggle: s.wiggle, hold: !!dragging.current }
+    const areas = { rects, wiggle: s.wiggle, hold: dragging() }
     const json = JSON.stringify(areas)
     if (json !== sent.current) desktop?.setHitAreas(areas)
     sent.current = json
@@ -69,7 +72,6 @@ export function Overlay() {
   // Offsets are measured from the chosen corner, so the drag direction depends on which one it is.
   const right = s.corner.endsWith('r')
   const bottom = s.corner.startsWith('b')
-  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
   // Never let the panel hang off the screen, however the offsets were saved.
   const maxOffsetX = Math.max(0, innerWidth - s.width * s.scale)
   const offsetX = clamp(s.offsetX, 0, maxOffsetX)
@@ -85,29 +87,7 @@ export function Overlay() {
   const panelRight = panelLeft + s.width * s.scale
   const onLeftHalf = (panelLeft + panelRight) / 2 < innerWidth / 2
   const sideLeft = clamp(onLeftHalf ? panelRight + 8 : panelLeft - 8 - SIDE_WIDTH, 8, Math.max(8, innerWidth - SIDE_WIDTH - 8))
-  const dragging = useRef<((dx: number, dy: number) => void) | null>(null)
-  const start = useRef({ x: 0, y: 0 })
-  /** Pointer handlers for a grip; `begin` captures the starting values and returns what a movement does. */
-  const grip = (begin: (panel: HTMLElement) => (dx: number, dy: number) => void) => {
-    const end = () => {
-      dragging.current = null
-      report()
-    }
-    return {
-      onPointerDown(e: PointerEvent) {
-        // No text selection or drag-and-drop: macOS switches desktops when one nears the screen edge.
-        e.preventDefault()
-        const el = e.currentTarget as HTMLElement
-        el.setPointerCapture(e.pointerId)
-        start.current = { x: e.clientX, y: e.clientY }
-        dragging.current = begin(el.closest('.panel') as HTMLElement)
-        report()
-      },
-      onPointerMove: (e: PointerEvent) => dragging.current?.(e.clientX - start.current.x, e.clientY - start.current.y),
-      onPointerUp: end,
-      onPointerCancel: end,
-    }
-  }
+  const { grip, dragging } = useGrip(() => report())
   const move = grip(() => {
     const { offsetY } = s
     return (dx, dy) =>
@@ -116,7 +96,8 @@ export function Overlay() {
         offsetY: clamp(offsetY + dy * (bottom ? -1 : 1), 0, innerHeight - 60),
       })
   })
-  const resize = grip((panel) => {
+  const resize = grip((handle) => {
+    const panel = handle.closest('.panel') as HTMLElement
     const width = s.width
     const height = panel.offsetHeight
     return (dx, dy) =>
@@ -196,12 +177,20 @@ export function Overlay() {
         </div>
       )}
 
-      <DrinkCams />
+      <DrinkCams arranging={mode === 'unlocked'} />
 
+      {(mode === 'unlocked' || adjustingPopups) && !events.length && (
+        <div class="splash" style={{ top: `${s.popupY * 100}%` }}>
+          <div class="other" style={{ zoom: s.popupScale }}>
+            <strong>Popups appear here</strong>
+            <span>Size and height are in Settings.</span>
+          </div>
+        </div>
+      )}
       {events.length > 0 && (
-        <div class="splash">
+        <div class="splash" style={{ top: `${s.popupY * 100}%` }}>
           {events.map((e) => (
-            <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
+            <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} style={{ zoom: s.popupScale }} data-hit>
               <strong>{headline(e, snap!.game.players, app.meId)}</strong>
               <span>{e.message}</span>
               {awake && (

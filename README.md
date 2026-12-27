@@ -55,7 +55,7 @@ To build a Discord server's soundboard into the app: create a bot at
 
 ## Drink cameras and Spotify
 
-Pick **Drink cameras** below the game screen to see whoever owes a drink until they press **Done**; it is off
+Pick **Drink cameras** in ⚙️ Settings to see whoever owes a drink until they press **Done**; it is off
 by default. On a Mac, 🎵 on an awake overlay controls your Spotify app. Details, limits and what is untested:
 [docs/spotify-and-video.md](docs/spotify-and-video.md).
 

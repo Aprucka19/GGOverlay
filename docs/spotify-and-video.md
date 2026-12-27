@@ -88,9 +88,9 @@ use Discord's game overlay video tiles. It shows everyone all the time rather th
 
 ### Using it
 
-Below the game screen: **Drink cameras**: `Off` (default), `Watch others`, or `Watch, and show my
+**⚙️ Settings → Drink cameras**: `Off` (default), `Watch others`, or `Watch, and show my
 camera while I drink`. When someone owes a drink, a strip of tiles appears for everyone; in the
-overlay it sits bottom centre. Press **Done** on your tile, or `Ctrl+Shift+D` (`⌘⇧D`) in a game.
+overlay it starts bottom centre. Press **Done** on your tile, or `Ctrl+Shift+D` (`⌘⇧D`) in a game.
 In a game you can also wiggle the mouse over the strip and click.
 
 ### Pending drinks and "Done"
@@ -104,7 +104,7 @@ The host owns it, like scores (`src/core/rounds.ts`, `GameState.rounds`).
 - **Never presses Done:** the round expires after 60 s plus 3 s a sip, at most 3 minutes.
 - **Disconnects:** after about 20 s of silence the host stops waiting for them.
 - **No camera, or cameras off:** a 🍺 tile with their name, and Done works the same. So the tiles
-  appear even if nobody uses cameras. **Hide** dismisses them for you.
+  appear even if nobody uses cameras. Once you owe nothing, **Hide** dismisses them for you.
 - Undo closes that call's round. Reset clears all; removing a player drops them.
 - **Mixed versions:** a host on 2.1.0 opens no rounds. A guest on 2.1.0 cannot press Done, so their
   host waits out the timer.
@@ -153,11 +153,52 @@ Worst case (all four drinking, all sharing) is three 200 kbit/s streams each way
 and down, only while a round is open; near zero otherwise. CPU is **not measured**. Expect three
 small software encodes and three decodes during a round. Measure on the slowest gaming PC.
 
+## 4. Settings
+
+One screen, ⚙️, on phones and desktop. Each setting has one home.
+
+| Section | Settings | Saved |
+| --- | --- | --- |
+| Drink cameras | off / watch / share, video size, overlay opacity, position | on your device |
+| Popups | seconds on screen; overlay size and height | on your device |
+| Sound | chime, soundboard volume | on your device |
+| Overlay panel (desktop) | corner, scale, opacity, accent, compact, wiggle | on your device |
+| Spotify (Mac) | how far the skip buttons jump | on your device |
+| This game | drink check on or off, how long to wait for Done | in the game, set by the host |
+
+Game rules live in the game so every screen agrees; the host's last choice is also used for the next
+game they host. **Reset looks and timing** leaves the camera choice, game rules and connections alone.
+
+In game, `Ctrl+Shift+G` unlocks the overlay: drag the camera strip, and drag its corner to resize
+(a sample stands in when nobody is drinking). Changing a size or position in Settings previews it in
+the overlay for a few seconds.
+
+## 5. How it fits together
+
+```
+          host's device                              every device
+  engine.ts + rounds.ts  ── GameState ──▶  session.ts ──▶ controller.ts ──▶ screens / overlay
+  (who owes, how long)      (snapshot)          ▲              │  personal Settings (store.ts)
+                                                │              ▼
+                        camera setup messages ──┘         DrinkCams.tsx     what you see
+                                                          useDrinkVideo.ts  when the camera runs
+                                                          mesh.ts           links between players
+```
+
+- **One owner per fact.** Who is drinking and the game rules: the host, in `GameState`. How things
+  look on your screen: `Settings` in `store.ts`, with slider ranges in `LIMITS`.
+- **Video never touches the game state.** It reads who is in a round and nothing flows back; Done is
+  an ordinary action like any other.
+- **Spotify is independent** of the game: `src/spotify` and `desktop/spotify.cjs`, behind a small
+  interface (`src/spotify/api.ts`) that a Windows version can implement.
+- **Adding a setting:** a field and default in `store.ts`, a range in `LIMITS` if it is a number, a
+  control in `src/settings/SettingsScreen.tsx`.
+
 ## What you need to do
 
 Nothing to create or pay for. To try it:
 
-1. Each player picks a Drink cameras setting and allows the camera when asked.
+1. Each player picks a Drink cameras setting in ⚙️ and allows the camera when asked.
 2. Mac: allow GGOverlay to control Spotify when asked.
 3. Because the Mac app is ad-hoc signed, macOS will probably ask for both again after each update.
    Signing releases with one stable certificate should avoid that (not tested).
@@ -172,6 +213,7 @@ Decide later: whether to add TURN, and whether to build Windows Spotify control.
 | Video arrives, nothing sent before a round or after Done | `tests/e2e/cams.spec.ts`: three Chromium players, fake cameras, sender statistics |
 | Video in the desktop overlay, between it and a browser; hide stops it; Done hotkey handler | `tests/e2e/desktop-cams.spec.ts` |
 | Spotify panel and its buttons | Same file, with a stand-in for Spotify |
+| Settings saved across restarts, host-only rules, reset, drag, resize, previews | `tests/e2e/settings.spec.ts` |
 | Real Spotify 1.3.3 on macOS 26: read, volume, seek, play, pause, previous | Run once by script, muted, then restored |
 
 **Not verified:** a real webcam or the system permission prompts; sharing a camera with Discord;
