@@ -19,9 +19,25 @@ contextBridge.exposeInMainWorld('ggDesktop', {
     ipcRenderer.on('overlay:changed', listener)
     return () => ipcRenderer.removeListener('overlay:changed', listener)
   },
+  onOverlayShown(callback) {
+    const listener = (_event, shown) => callback(shown)
+    ipcRenderer.on('overlay:shown', listener)
+    return () => ipcRenderer.removeListener('overlay:shown', listener)
+  },
+  onDoneKey(callback) {
+    const listener = () => callback()
+    ipcRenderer.on('drink:done', listener)
+    return () => ipcRenderer.removeListener('drink:done', listener)
+  },
   onCommand(callback) {
     const listener = (_event, command) => callback(command)
     ipcRenderer.on('overlay:command', listener)
     return () => ipcRenderer.removeListener('overlay:command', listener)
   },
 })
+
+if (process.platform === 'darwin')
+  contextBridge.exposeInMainWorld('ggSpotify', {
+    read: () => ipcRenderer.invoke('spotify:read'),
+    command: (name, value) => ipcRenderer.invoke('spotify:command', name, value),
+  })

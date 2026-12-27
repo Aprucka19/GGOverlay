@@ -38,6 +38,7 @@ type Wire = { from: string } & (
   | { t: 'beat'; epoch: number; rev: number; online: string[] }
   | { t: 'end' }
   | { t: 'sound'; id: string }
+  | { t: 'rtc'; data: unknown }
   | { t: 'want'; id: string; of: string }
   | { t: 'chunk'; id: string; i: number; n: number; data: string; name: string; emoji: string; mime: string }
 )
@@ -80,6 +81,8 @@ export interface SessionOptions {
   host?: { ruleset: Ruleset } | { resume: Snapshot }
   onChange: (view: SessionView) => void
   sounds?: SoundHooks
+  /** Camera setup messages from another device. */
+  onSignal?: (data: unknown) => void
   version?: string
   now?: () => number
 }
@@ -219,6 +222,7 @@ export function createSession(opts: SessionOptions) {
 
   function handle(msg: Wire) {
     if (msg.from === device) return
+    if (msg.t === 'rtc') return opts.onSignal?.(msg.data)
     if (msg.t === 'sound' || msg.t === 'want' || msg.t === 'chunk') return void handleSound(msg).catch(() => {})
     if (isHost) {
       if (msg.t === 'hello') {
@@ -303,7 +307,7 @@ export function createSession(opts: SessionOptions) {
     if (closed) return
     const t = now()
     if (isHost) {
-      const game = tick(snap!.game, t)
+      const game = tick(snap!.game, t, online())
       if (game !== snap!.game) publish(game)
       else beat()
     } else {
@@ -336,6 +340,10 @@ export function createSession(opts: SessionOptions) {
         send({ t: 'act', id, playerId: profile.id, action })
         emit()
       }
+    },
+    /** Send a camera setup message to every other device. */
+    signal(data: unknown) {
+      send({ t: 'rtc', data })
     },
     /** Play a clip for everyone in the room, including this device. */
     playSound(clip: Clip) {

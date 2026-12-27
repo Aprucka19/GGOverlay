@@ -9,6 +9,9 @@ import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
 import { ClipGrid } from '../app/screens/Soundboard'
+import { DrinkCams } from '../cams/DrinkCams'
+import { spotify } from '../spotify/api'
+import { SpotifyPanel } from '../spotify/SpotifyPanel'
 
 const SIDE_WIDTH = 320
 
@@ -21,7 +24,8 @@ export function Overlay() {
   const [mode, setMode] = useState<Mode>('locked')
   const snap = app.view?.snap
   const s = app.settings
-  const [sounds, setSounds] = useState(false)
+  /** Which box is open beside the panel. */
+  const [side, setSide] = useState<'' | 'sounds' | 'spotify'>('')
   useSecondTick()
 
   const awake = mode !== 'locked'
@@ -131,8 +135,13 @@ export function Overlay() {
           <b>🍺 {app.code ? prettyCode(app.code) : 'GGOverlay'}</b>
           <Timer app={app} />
           {snap && awake && (
-            <button class={sounds ? 'primary' : ''} aria-label="Soundboard" aria-expanded={sounds} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSounds(!sounds)}>
+            <button class={side === 'sounds' ? 'primary' : ''} aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
               🔊
+            </button>
+          )}
+          {spotify && awake && (
+            <button class={side === 'spotify' ? 'primary' : ''} aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
+              🎵
             </button>
           )}
         </header>
@@ -177,15 +186,17 @@ export function Overlay() {
         {awake && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
       </div>
 
-      {snap && awake && sounds && (
+      {awake && side && (
         <div
           class="panel side"
           data-hit
           style={{ left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }}
         >
-          <ClipGrid />
+          {side === 'sounds' ? <ClipGrid /> : <SpotifyPanel />}
         </div>
       )}
+
+      <DrinkCams />
 
       {events.length > 0 && (
         <div class="splash">

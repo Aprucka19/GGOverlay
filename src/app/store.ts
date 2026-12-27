@@ -64,6 +64,10 @@ export interface Settings {
   soundboard: number
   /** Wake the overlay by shaking the mouse over it. */
   wiggle: boolean
+  /** Drink cameras: off, see the others, or also send mine while I owe a drink. */
+  cameras: 'off' | 'watch' | 'share'
+  /** STUN and TURN servers for the cameras. */
+  ice: RTCIceServer[]
   relays: string[]
   /** Extra ruleset sources: URLs of an index.json or GitHub repositories. */
   sources: string[]
@@ -82,6 +86,8 @@ export const defaults: Settings = {
   sound: true,
   soundboard: 0.7,
   wiggle: true,
+  cameras: 'off',
+  ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
   relays: DEFAULT_RELAYS,
   sources: [],
 }

@@ -11,6 +11,8 @@ export interface Rule {
   sips: number
 }
 
+import type { Round } from './rounds'
+
 export interface Ruleset {
   format: 'ggoverlay/ruleset'
   version: 2
@@ -50,6 +52,8 @@ export interface GameState {
   paceHits: number
   counters: Record<string, number>
   cooldowns: Record<string, number>
+  /** Drinks still being drunk; missing from hosts before 2.2. */
+  rounds?: Round[]
   log: GameEvent[]
   seq: number
 }
@@ -58,6 +62,8 @@ export type Action =
   | { type: 'profile'; name: string; modifier: number }
   | { type: 'trigger'; ruleId: string; targetId?: string }
   | { type: 'finish' }
+  /** The sender has drunk what they owed. */
+  | { type: 'done' }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }
   | { type: 'ruleset'; ruleset: Ruleset }

@@ -38,6 +38,7 @@ sleep when you move away. Games that lock the cursor need the keys.
 | `Ctrl+Shift+K` | Quick rules: a number for the rule, then the player (or Shift+number to pick the player first) |
 | `Ctrl+Shift+G` | Unlock to click, and drag the panel by its header |
 | `Ctrl+Shift+H` | Hide or show |
+| `Ctrl+Shift+D` | Done drinking |
 
 Asleep, the overlay lets every click through to the game. Use **borderless or windowed** mode:
 exclusive fullscreen covers every overlay of this kind.
@@ -51,6 +52,12 @@ To build a Discord server's soundboard into the app: create a bot at
 <https://discord.com/developers/applications>, invite it to the server, then run
 `DISCORD_BOT_TOKEN=… node scripts/import-discord-sounds.mjs` and rebuild. The imported clips in
 `src/sounds/pack/` are git-ignored, so they are not published with the source.
+
+## Drink cameras and Spotify
+
+Pick **Drink cameras** below the game screen to see whoever owes a drink until they press **Done**; it is off
+by default. On a Mac, 🎵 on an awake overlay controls your Spotify app. Details, limits and what is untested:
+[docs/spotify-and-video.md](docs/spotify-and-video.md).
 
 ## Rulesets
 
