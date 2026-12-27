@@ -15,12 +15,14 @@ function readSave(text) {
   // Steam ids are too big for a JS number.
   const save = JSON.parse(text.replace(/("(?:net_id|player_id)"\s*:\s*)(\d+)/g, '$1"$2"'))
   const floor = save.map_point_history?.at(-1)?.at(-1)
+  const floors = (save.map_point_history ?? []).flatMap((act, a) => act.map((f, i) => ({ id: `${a}.${i}`, stats: f.player_stats ?? [] })))
   return {
     run: save.start_time,
     players: (save.players ?? []).map((p) => ({
       id: String(p.net_id),
       curses: (p.deck ?? []).map((c) => c.id).filter((id) => CURSES.has(id)),
       relics: (p.relics ?? []).map((r) => r.id),
+      heals: floors.filter((f) => f.stats.some((s) => String(s.player_id) === String(p.net_id) && s.rest_site_choices?.includes('HEAL'))).map((f) => f.id),
       damageTaken: floor?.player_stats?.find((s) => String(s.player_id) === String(p.net_id))?.damage_taken,
     })),
   }
@@ -44,6 +46,15 @@ function newCurses(before, after) {
   return events
 }
 
+/** One `rest-heal` per campfire rested at since the last look. For runs whose log does not say. */
+function newHeals(before, after) {
+  if (!before || before.run !== after.run) return []
+  return after.players.flatMap((player) => {
+    const had = before.players.find((p) => p.id === player.id)?.heals ?? []
+    return player.heals.filter((f) => !had.includes(f)).map((f) => ({ type: 'rest-heal', player: player.id, at: `floor${f}` }))
+  })
+}
+
 /** Players who came through the fight just won without losing HP. */
 const flawless = (save, at) => save.players.filter((p) => p.damageTaken === 0).map((p) => ({ type: 'flawless', player: p.id, at }))
 
@@ -53,4 +64,4 @@ function contestLosers(save, contest) {
   return winner ? contest.players.filter((id) => id !== winner).map((player) => ({ type: 'rps-loss', player, at: contest.at })) : null
 }
 
-module.exports = { CURSES, readSave, newCurses, flawless, contestLosers }
+module.exports = { CURSES, readSave, newCurses, newHeals, flawless, contestLosers }

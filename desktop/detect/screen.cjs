@@ -1,5 +1,6 @@
 /**
- * Reads text from a strip of the screen. Screenshots stay in memory on this machine: they are
+ * Reads text from a strip of one game's window, never the rest of the screen, so it works while
+ * the game is covered and sees nothing else. Captures stay in memory on this machine: they are
  * cropped, handed to a local recogniser over a pipe and dropped. Nothing is written or sent.
  *
  * The prototype only has a recogniser for macOS (Apple's Vision, built from ocr.swift on first
@@ -56,17 +57,23 @@ function createOcr(cacheDir) {
   }
 }
 
-/** `region` is in fractions of the primary display, so it holds at any resolution. */
-function createScreenReader({ cacheDir, region }) {
+/** `window` matches the game window's title; `region` is in fractions of that window. */
+function createScreenReader({ cacheDir, window, region, debug = () => {} }) {
   const { desktopCapturer, screen } = require('electron')
   const ocr = createOcr(cacheDir)
   return {
     async text() {
+      const started = Date.now()
       const { size, scaleFactor } = screen.getPrimaryDisplay()
-      const width = Math.round(size.width * scaleFactor)
-      const height = Math.round(size.height * scaleFactor)
-      const [source] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } })
-      if (!source || source.thumbnail.isEmpty()) return ''
+      const sources = await desktopCapturer.getSources({
+        types: ['window'],
+        thumbnailSize: { width: Math.round(size.width * scaleFactor), height: Math.round(size.height * scaleFactor) },
+      })
+      const source = sources.find((s) => window.test(s.name))
+      if (!source || source.thumbnail.isEmpty()) {
+        debug('screen', 'no game window')
+        return ''
+      }
       const got = source.thumbnail.getSize()
       const crop = source.thumbnail.crop({
         x: Math.round(region.x * got.width),
@@ -74,7 +81,12 @@ function createScreenReader({ cacheDir, region }) {
         width: Math.round(region.w * got.width),
         height: Math.round(region.h * got.height),
       })
-      return ocr.recognise(crop.toPNG())
+      const png = crop.toPNG()
+      const captured = Date.now()
+      const text = await ocr.recognise(png)
+      // Only the numbers: the strip can also show player names.
+      debug('screen', `capture ${captured - started}ms, read ${Date.now() - captured}ms,`, text.match(/\d+\s*\/\s*\d+/g)?.join(' ') ?? 'no HP')
+      return text
     },
     close: ocr.close,
   }

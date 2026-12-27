@@ -11,7 +11,7 @@ import { GAMES, ruleFor } from '../../src/detect/games'
 
 const require = createRequire(import.meta.url)
 const { createParser } = require('../../desktop/detect/sts2-log.cjs')
-const { readSave, newCurses, flawless, contestLosers } = require('../../desktop/detect/sts2-save.cjs')
+const { readSave, newCurses, newHeals, flawless, contestLosers } = require('../../desktop/detect/sts2-save.cjs')
 const { createHitWatcher, parseHp } = require('../../desktop/detect/hp.cjs')
 const { tail } = require('../../desktop/detect/tail.cjs')
 const { createSts2Source } = require('../../desktop/detect/sts2.cjs')
@@ -34,8 +34,6 @@ const won = (name: string) => `[INFO] CHARACTER.SILENT has won against encounter
 const pick = (who: string, i: number) => `[DEBUG] [ActionExecutor] Executing action: NetPickRelicAction for player ${who} index ${i}`
 const picked = (i: number, relic: string) =>
   `[DEBUG] [TreasureRoomRelicSynchronizer] Player MegaCrit.Sts2.Core.Entities.Players.Player picked relic at index ${i}: ${relic} (123)`
-const ENEMY = '[DEBUG] [ChecksumTracker] Generating checksum for context: After enemy turn start action:  id: 1'
-const PLAYER = '[DEBUG] [ChecksumTracker] Generating checksum for context: After player turn start action:  id: 2'
 
 const run = (lines: string[]) => {
   const parser = createParser()
@@ -57,6 +55,16 @@ describe('Slay the Spire 2 log', () => {
     const lost = '[INFO] CHARACTER.SILENT has lost to encounter ENCOUNTER.PHROG_PARASITE_ELITE. That\'s 2 losses'
     expect(run([HELLO, arrive(1, 1), lost])).toEqual([{ type: 'death', player: ME, at: '0.1.1' }])
     expect(run([HELLO, arrive(1, 1), died(ME), lost])).toHaveLength(1)
+  })
+
+  it('does not count giving up as dying', () => {
+    const lost = '[INFO] CHARACTER.SILENT has lost to encounter ENCOUNTER.TOADPOLES_WEAK. That\'s 1 losses'
+    expect(run([HELLO, '[INFO] Abandoning an in-progress run (player-initiated)', lost])).toEqual([])
+  })
+
+  it('tracks the position of a single-player run by its moves', () => {
+    const events = run([vote('1', 3, 1), rest('1', 'HEAL'), vote('1', 3, 2), rest('1', 'HEAL')])
+    expect(events.map((e: any) => e.at)).toEqual(['s1.3.1', 's2.3.2'])
   })
 
   it('finds who was outvoted, using the last vote each made', () => {
@@ -97,6 +105,13 @@ describe('Slay the Spire 2 save', () => {
     expect(newCurses(null, after)).toEqual([])
   })
 
+  it('finds campfire rests added since the last look', () => {
+    const at = (choice: string) =>
+      readSave(`{"start_time":1,"players":[{"net_id":1}],"map_point_history":[[{"player_stats":[{"player_id":1,"rest_site_choices":["${choice}"]}]}]]}`)
+    expect(newHeals(at('SMITH'), at('HEAL'))).toEqual([{ type: 'rest-heal', player: '1', at: 'floor0.0' }])
+    expect(newHeals(at('HEAL'), at('HEAL'))).toEqual([])
+  })
+
   it('knows who took no damage and who lost a contested relic', () => {
     const state = readSave(save({ damage: 0, relics: ['RELIC.LANTERN'] }))
     expect(flawless(state, 'x').map((e: any) => e.player)).toEqual([ME])
@@ -113,15 +128,23 @@ describe('HP from the screen', () => {
     expect(parseHp('99 gold')).toBeNull()
   })
 
-  it('fires on a big enough drop across one enemy turn', async () => {
-    const readings = [70, 50, 50, 31, null, 10]
+  it('compares the last reading before the enemy moved with one after they stop', async () => {
+    vi.useFakeTimers()
+    let hp = 70
     const hits: number[] = []
-    const watcher = createHitWatcher({ read: async () => readings.shift(), onHit: (h: any) => hits.push(h.lost), wait: async () => {} })
-    for (const turn of ['1', '2', '3']) {
-      await watcher.enemyTurn(turn)
-      await watcher.playerTurn(turn)
+    const watcher = createHitWatcher({ read: async () => hp, onHit: (h: any) => hits.push(h.lost) })
+    watcher.start()
+    for (const after of [50, 31, 31, 10]) {
+      await vi.advanceTimersByTimeAsync(1100)
+      watcher.enemyMove()
+      hp = after
+      await vi.advanceTimersByTimeAsync(1000)
+      watcher.enemyMove()
+      await vi.advanceTimersByTimeAsync(3000)
     }
-    expect(hits).toEqual([20])
+    watcher.stop()
+    vi.useRealTimers()
+    expect(hits).toEqual([20, 21])
   })
 })
 

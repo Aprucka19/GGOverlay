@@ -77,7 +77,7 @@ export function AutoDetect() {
           <p class="muted">Reads the game's own log and save on this computer. Only the rule that fired is shared.</p>
           <label class="check">
             <input type="checkbox" checked={config.screen} onChange={(e) => change({ screen: e.currentTarget.checked })} />
-            <span>Also read my HP from the screen (Mac, experimental). Screenshots are never saved or sent.</span>
+            <span>Also read my HP from the game window (Mac, experimental). Pictures are never saved or sent.</span>
           </label>
           <label class="check">
             <input type="checkbox" checked={config.mates} onChange={(e) => change({ mates: e.currentTarget.checked })} />

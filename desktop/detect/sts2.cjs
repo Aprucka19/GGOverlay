@@ -10,14 +10,15 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { createParser } = require('./sts2-log.cjs')
-const { readSave, newCurses, flawless, contestLosers } = require('./sts2-save.cjs')
+const { readSave, newCurses, newHeals, flawless, contestLosers } = require('./sts2-save.cjs')
 const { createHitWatcher, parseHp } = require('./hp.cjs')
 const { tail } = require('./tail.cjs')
 
 const TABLE = new Set(['elite-down', 'boss-down', 'run-end'])
 const FROM_LOG = new Set(['death', 'potion', 'rest-heal', 'outvoted'])
 /** The top bar, where HP is drawn as "55/70". */
-const HP_REGION = { x: 0, y: 0, w: 0.45, h: 0.09 }
+const HP_REGION = { x: 0, y: 0, w: 0.45, h: 0.14 }
+const WINDOW = /slay the spire 2/i
 const CONTEST_MS = 5 * 60_000
 
 function userDir(platform = process.platform, home = os.homedir(), env = process.env) {
@@ -43,7 +44,7 @@ function findSave(dir, localId) {
   return found.sort((a, b) => b.mtime - a.mtime)[0] ?? null
 }
 
-function createSts2Source({ dir = userDir(), mates = false, screenReader = null, emit, status = () => {} }) {
+function createSts2Source({ dir = userDir(), mates = false, screenReader = null, emit, status = () => {}, debug = () => {} }) {
   const parser = createParser()
   let save = null
   let saveSeen = ''
@@ -71,7 +72,11 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
         return save // caught mid-write: the next look gets it
       }
       saveSeen = stamp
-      if (!quiet) newCurses(save, next).forEach(out)
+      if (!quiet) {
+        newCurses(save, next).forEach(out)
+        // Co-op logs campfire choices; taking them from the save too would count them twice.
+        if (found.file.endsWith('current_run.save')) newHeals(save, next).forEach(out)
+      }
       save = next
     }
     contests = contests.filter((contest) => {
@@ -92,26 +97,32 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
           status(hp === null ? 'Could not find HP on screen. Is the game in front?' : '')
           return hp
         } catch (error) {
-          status(`Screen reading failed: ${error.message}`)
+          status('Could not read the game window. Allow Screen Recording for GGOverlay in System Settings, then restart it.')
+          debug('screen failed', error?.message ?? String(error))
           return null
         }
       },
-      onHit: ({ at }) => emit({ type: 'big-hit', who: 'me', at: `${at}#${Date.now() % 100000}` }),
+      onHit: ({ lost }) => {
+        debug('hit', lost)
+        emit({ type: 'big-hit', who: 'me', at: `${room}#${++hitCount}` })
+      },
     })
 
-  let turn = 0
-  let turnRoom = ''
+  let room = ''
+  let hitCount = 0
   function handle(event) {
+    debug('log', event.type, event.at)
+    if (event.type === 'combat-start') {
+      room = event.at
+      hits?.start()
+    } else if (event.type === 'enemy-move') return hits?.enemyMove()
+    if (['combat-won', 'death', 'run-end'].includes(event.type)) hits?.stop()
+
     if (event.type === 'combat-won') {
       checkSave()
       // Only trust HP figures from a save written for this fight.
       if (save) flawless(save, event.at).forEach(out)
     } else if (event.type === 'relic-contest') contests.push({ ...event, since: Date.now() })
-    else if (event.type === 'enemy-turn') {
-      if (turnRoom !== event.at) [turnRoom, turn] = [event.at, 0]
-      turn++
-      hits?.enemyTurn(`${event.at}.t${turn}`)
-    } else if (event.type === 'player-turn') hits?.playerTurn(`${event.at}.t${turn}`)
     else if (event.type !== 'combat-start' && event.type !== 'run-start') out(event)
   }
 
@@ -126,9 +137,10 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
     close() {
       clearInterval(timer)
       log.close()
+      hits?.stop()
       screenReader?.close()
     },
   }
 }
 
-module.exports = { createSts2Source, userDir, findSave, HP_REGION }
+module.exports = { createSts2Source, userDir, findSave, HP_REGION, WINDOW }

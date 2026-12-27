@@ -1,23 +1,42 @@
 /**
- * "Lost N or more HP in one enemy turn", from HP readings at the turn boundaries the game log
- * announces. Game-independent: give it any `read()` that resolves to the current HP or null.
+ * "Lost N or more HP in one enemy turn". HP is sampled while a fight is on; the last sample
+ * before the first enemy move is compared with one taken once the moves stop. Game-independent:
+ * give it any `read()` that resolves to the current HP or null.
  */
-function createHitWatcher({ read, threshold = 20, settleMs = 700, onHit, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let before = null
+function createHitWatcher({ read, threshold = 20, everyMs = 1000, settleMs = 2500, onHit }) {
+  let last = null
+  let settling = null
+  let sampling = null
+  let busy = false
+  const stop = () => {
+    clearInterval(sampling)
+    sampling = null
+  }
   return {
-    async enemyTurn(at) {
-      const reading = read()
-      before = { at, hp: reading }
+    start() {
+      stop()
+      last = null
+      sampling = setInterval(async () => {
+        if (busy || settling) return
+        busy = true
+        const hp = await read()
+        busy = false
+        // A reading that finishes after the enemy started would hide the hit.
+        if (hp !== null && !settling) last = hp
+      }, everyMs)
     },
-    async playerTurn(at) {
-      const start = before
-      before = null
-      if (!start || start.at !== at) return
-      // The number on screen counts down after the hit lands.
-      await wait(settleMs)
-      const [was, now] = await Promise.all([start.hp, read()])
-      if (was !== null && now !== null && was - now >= threshold) onHit({ at, lost: was - now })
+    enemyMove() {
+      const before = settling ? settling.before : last
+      clearTimeout(settling?.timer)
+      settling = { before }
+      settling.timer = setTimeout(async () => {
+        const now = await read()
+        settling = null
+        if (before !== null && now !== null && before - now >= threshold) onHit({ lost: before - now })
+        if (now !== null) last = now
+      }, settleMs)
     },
+    stop,
   }
 }
 

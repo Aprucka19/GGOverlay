@@ -9,7 +9,9 @@
  *   death, potion, rest-heal, outvoted   (player = game player id)
  *   elite-down, boss-down, run-end       (no player: the whole table)
  * Signals for the source that owns the other inputs (save file, screen):
- *   combat-start, combat-won, enemy-turn, player-turn, relic-contest, run-start
+ *   combat-start, combat-won, enemy-move, relic-contest, run-start
+ *
+ * A single-player run logs only the [INFO] lines: no positions, turns or campfire choices.
  */
 
 const PICK = /Executing action: NetPickRelicAction for player (\d+) index (-?\d+)/
@@ -24,12 +26,15 @@ const DIED = /\[INFO\] Player (\d+) died, doing death handling/
 const ENCOUNTER = /Creating NCombatRoom with mode=ActiveCombat encounter=([A-Z0-9_]+?)\.?$/
 // The last to fall gets no "died" line: losing the encounter is the only sign.
 const LOST = /has lost to encounter ENCOUNTER\./
+const ENEMY_MOVE = /\[INFO\] Monster [A-Z0-9_]+ performing move /
 const WON = /has won against encounter ENCOUNTER\.([A-Z0-9_]+?)\.(?: |$)/
 
 function createParser() {
   let localId = null
   let at = '0.0.0'
   let encounter = ''
+  let abandoned = false
+  let step = 0
   let votes = new Map()
   let picks = new Map() // player -> index, for the current chest
   let relics = new Map() // index -> relic id
@@ -56,6 +61,8 @@ function createParser() {
     }
     if (line.includes('Embarking on a ')) {
       counts.clear()
+      abandoned = false
+      step = 0
       at = '0.0.0'
       return [{ type: 'run-start', at }]
     }
@@ -63,10 +70,14 @@ function createParser() {
     if ((m = REST.exec(line))) return count(`rest:${at}:${m[1]}`) === 1 ? [{ type: 'rest-heal', player: m[1], at }] : []
     // Logged again for pets and revives, so once per player per room.
     if ((m = DIED.exec(line))) return died(m[1])
-    if (LOST.test(line)) return died(localId ?? '1')
+    // Giving up is logged as a loss, but nobody died.
+    if (line.includes('Abandoning an in-progress run')) abandoned = true
+    if (LOST.test(line)) return abandoned ? [] : died(localId ?? '1')
 
     if ((m = VOTE.exec(line))) {
       const [, player, gen, col, row] = m
+      // A single-player run logs no location, only the vote, which is the move itself.
+      if (player === '1' && gen !== undefined) at = `s${++step}.${col}.${row}`
       if (gen === undefined) votes.delete(player)
       else votes.set(player, { gen, coord: `${col},${row}` })
       return []
@@ -101,8 +112,7 @@ function createParser() {
       if (won.endsWith('_BOSS')) events.push({ type: 'boss-down', at })
       return events
     }
-    if (line.includes('After enemy turn start action')) return [{ type: 'enemy-turn', at }]
-    if (line.includes('After player turn start action')) return [{ type: 'player-turn', at }]
+    if (ENEMY_MOVE.test(line)) return [{ type: 'enemy-move', at }]
     if (line.includes('Saved run history:')) return [{ type: 'run-end', at }]
     return []
   }

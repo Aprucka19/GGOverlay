@@ -7,13 +7,16 @@
  */
 const path = require('node:path')
 
+/** `GG_DETECT_DEBUG=1` prints what was detected and read, for checking against the game. */
+const debug = process.env.GG_DETECT_DEBUG ? (...parts) => console.log(new Date().toISOString().slice(11, 23), 'detect', ...parts) : () => {}
+
 const SOURCES = {
   sts2: (options) => {
-    const { createSts2Source, HP_REGION } = require('./sts2.cjs')
+    const { createSts2Source, HP_REGION, WINDOW } = require('./sts2.cjs')
     let screenReader = null
     if (options.screen && process.platform === 'darwin') {
       const { createScreenReader } = require('./screen.cjs')
-      screenReader = createScreenReader({ cacheDir: options.cacheDir, region: HP_REGION })
+      screenReader = createScreenReader({ cacheDir: options.cacheDir, window: WINDOW, region: HP_REGION, debug: options.debug })
     }
     return createSts2Source({ ...options, screenReader })
   },
@@ -33,14 +36,22 @@ function register({ app, ipcMain, target }) {
   ipcMain.on('detect:set', (event, config) => {
     if (event.sender !== target()?.webContents) return
     stop()
+    debug('set', JSON.stringify(config))
     const create = config && SOURCES[config.game]
     if (!create) return
     source = create({
       mates: !!config.mates,
       screen: !!config.screen,
       cacheDir: path.join(app.getPath('userData'), 'detect'),
-      emit: (found) => send('detect:event', { game: config.game, ...found }),
-      status: (text) => send('detect:status', text),
+      debug,
+      emit(found) {
+        debug('event', JSON.stringify(found))
+        send('detect:event', { game: config.game, ...found })
+      },
+      status(text) {
+        if (text) debug('status', text)
+        send('detect:status', text)
+      },
     })
   })
   app.on('will-quit', stop)
