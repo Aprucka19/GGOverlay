@@ -1,2 +1,8 @@
 .settings-screen, .settings-screen section { display: flex; flex-direction: column; gap: 12px; }
 .settings-screen section { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.settings-screen details { gap: 8px; }
+.settings-screen details button { width: 100%; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatches button { width: 36px; min-height: 36px; padding: 0; }
+.swatches button[aria-pressed='true'] { outline: 3px solid var(--text); }
+.hud .settings-screen input[type=color] { display: none; }

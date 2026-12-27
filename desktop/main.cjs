@@ -139,6 +139,8 @@ function setInteractive(on) {
   overlay.setFocusable(on)
   if (on) {
     overlay.show()
+    // It may have been hidden: the cameras need to know it can be seen again.
+    overlay.webContents.send('overlay:shown', true)
     overlay.focus()
   } else {
     overlay.blur()
@@ -201,6 +203,7 @@ else {
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
     spotify.register(ipcMain)
+    ipcMain.on('overlay:arrange', () => command('interactive'))
     ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)

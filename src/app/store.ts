@@ -3,6 +3,7 @@ import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Ruleset } from '../core/types'
 import { DEFAULT_RELAYS } from '../net/relay'
 import type { Profile, Snapshot } from '../net/session'
+import { NO_HISTORY, type History } from '../settings/history'
 
 const params = new URLSearchParams(location.search)
 /** `?profile=x` keeps separate data, to try several players in one browser. */
@@ -78,6 +79,8 @@ export interface Settings {
   /** Announcements: seconds on screen; in the overlay also their size and how far down they sit. */
   popupSeconds: number
   popupScale: number
+  /** 0 to 1 of the free space, from the left and the top. */
+  popupX: number
   popupY: number
   /** How far the Spotify skip buttons jump. */
   skipSeconds: number
@@ -109,6 +112,7 @@ export const defaults: Settings = {
   camY: 0.02,
   popupSeconds: 10,
   popupScale: 1,
+  popupX: 0.5,
   popupY: 0.16,
   skipSeconds: 15,
   game: DEFAULT_OPTIONS,
@@ -125,10 +129,19 @@ export const LIMITS = {
   camOpacity: [0.3, 1, 0.05],
   popupSeconds: [3, 30, 1],
   popupScale: [0.5, 1.6, 0.05],
-  popupY: [0.02, 0.7, 0.01],
+  popupY: [0, 1, 0.01],
   skipSeconds: [5, 60, 5],
   soundboard: [0, 1, 0.05],
 } as const
+
+export const loadHistory = () => read<History>('history', NO_HISTORY)
+export const saveHistory = (h: History) => write('history', h)
+
+/** Sizes and positions of everything on the overlay back to how they shipped. */
+export const resetLayout = (s: Settings): Settings => {
+  const { corner, offsetX, offsetY, width, height, scale, camSize, camX, camY, popupScale, popupX, popupY } = defaults
+  return { ...s, corner, offsetX, offsetY, width, height, scale, camSize, camX, camY, popupScale, popupX, popupY }
+}
 
 /** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */
 export const resetSettings = ({ cameras, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, game, relays, sources, ice })

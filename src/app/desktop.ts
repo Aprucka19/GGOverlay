@@ -12,6 +12,8 @@ export interface Desktop {
   overlayVisible(): Promise<boolean>
   setInteractive(on: boolean): void
   quit(): void
+  /** Unlock the overlay so its boxes can be dragged and resized. */
+  arrangeOverlay(): void
   currentUpdate(): Promise<Update | null>
   applyUpdate(): void
   onUpdate(cb: (update: Update | null) => void): () => void

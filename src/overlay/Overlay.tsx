@@ -5,8 +5,9 @@ import type { GameEvent, Rule } from '../core/types'
 import { prettyCode } from '../net/crypto'
 import { act, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
-import { clamp, useGrip } from '../app/grip'
-import { useJustChanged } from '../app/useJustChanged'
+import { anyDrag, clamp, onDragChange, useGrip } from '../app/grip'
+import { SettingsScreen } from '../settings/SettingsScreen'
+import { Popups } from './Popups'
 import { chime } from '../app/fx'
 import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
@@ -27,11 +28,14 @@ export function Overlay() {
   const snap = app.view?.snap
   const s = app.settings
   /** Which box is open beside the panel. */
-  const [side, setSide] = useState<'' | 'sounds' | 'spotify'>('')
+  const [side, setSide] = useState<'' | 'sounds' | 'spotify' | 'settings'>('')
   useSecondTick()
-  const adjustingPopups = useJustChanged(`${s.popupScale} ${s.popupY}`)
 
   const awake = mode !== 'locked'
+  // Settings have menus that need the overlay to stay put, so they do not survive it going back to sleep.
+  useEffect(() => {
+    if (!awake && side === 'settings') setSide('')
+  }, [awake])
   const go = (next: Mode) => {
     setMode(next)
     desktop?.setInteractive(next !== 'locked')
@@ -59,7 +63,7 @@ export function Overlay() {
       const r = el.getBoundingClientRect()
       return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
     })
-    const areas = { rects, wiggle: s.wiggle, hold: dragging() }
+    const areas = { rects, wiggle: s.wiggle, hold: anyDrag() }
     const json = JSON.stringify(areas)
     if (json !== sent.current) desktop?.setHitAreas(areas)
     sent.current = json
@@ -87,7 +91,8 @@ export function Overlay() {
   const panelRight = panelLeft + s.width * s.scale
   const onLeftHalf = (panelLeft + panelRight) / 2 < innerWidth / 2
   const sideLeft = clamp(onLeftHalf ? panelRight + 8 : panelLeft - 8 - SIDE_WIDTH, 8, Math.max(8, innerWidth - SIDE_WIDTH - 8))
-  const { grip, dragging } = useGrip(() => report())
+  const grip = useGrip()
+  useEffect(() => onDragChange(report))
   const move = grip(() => {
     const { offsetY } = s
     return (dx, dy) =>
@@ -125,6 +130,21 @@ export function Overlay() {
               🎵
             </button>
           )}
+          {awake && (
+            <button
+              class={side === 'settings' ? 'primary' : ''}
+              aria-label="Settings"
+              aria-expanded={side === 'settings'}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                if (side === 'settings') return setSide('')
+                go('unlocked')
+                setSide('settings')
+              }}
+            >
+              ⚙️
+            </button>
+          )}
         </header>
         {!snap && <p class="muted">{app.code ? status(app).text : 'Host or join a game in the main window.'}</p>}
         {snap && status(app).bad && <p class="status bad">{status(app).text}</p>}
@@ -149,6 +169,7 @@ export function Overlay() {
             <Board app={app} compact />
             <div class="row">
               <button onClick={() => act({ type: 'finish' })}>🏁 Finish drink</button>
+              {mode === 'hover' && <button onClick={() => go('unlocked')}>✥ Arrange</button>}
               <button class="primary" onClick={() => go('locked')}>Lock</button>
               <button onClick={() => desktop?.setOverlay(false)}>Hide overlay</button>
             </div>
@@ -173,22 +194,13 @@ export function Overlay() {
           data-hit
           style={{ left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }}
         >
-          {side === 'sounds' ? <ClipGrid /> : <SpotifyPanel />}
+          {side === 'sounds' ? <ClipGrid /> : side === 'spotify' ? <SpotifyPanel /> : <SettingsScreen />}
         </div>
       )}
 
-      <DrinkCams arranging={mode === 'unlocked'} />
+      <DrinkCams awake={awake} arranging={mode === 'unlocked'} />
 
-      {(mode === 'unlocked' || adjustingPopups) && !events.length && (
-        <div class="splash" style={{ top: `${s.popupY * 100}%` }}>
-          <div class="other" style={{ zoom: s.popupScale }}>
-            <strong>Popups appear here</strong>
-            <span>Size and height are in Settings.</span>
-          </div>
-        </div>
-      )}
-      {events.length > 0 && (
-        <div class="splash" style={{ top: `${s.popupY * 100}%` }}>
+      <Popups arranging={mode === 'unlocked'}>
           {events.map((e) => (
             <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} style={{ zoom: s.popupScale }} data-hit>
               <strong>{headline(e, snap!.game.players, app.meId)}</strong>
@@ -201,8 +213,7 @@ export function Overlay() {
               )}
             </div>
           ))}
-        </div>
-      )}
+      </Popups>
     </div>
   )
 }

@@ -1,8 +1,8 @@
-import { useState } from 'preact/hooks'
-import { setGameOptions, updateSettings, useApp } from '../app/controller'
+import { useEffect, useState } from 'preact/hooks'
+import { setGameOptions, undoSettings, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
 import { OverlaySettings } from '../app/screens/OverlaySettings'
-import { defaults, LIMITS, resetSettings, type Settings } from '../app/store'
+import { LIMITS, resetLayout, resetSettings, type Settings } from '../app/store'
 import { chooseCameras } from '../cams/camera'
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { spotify } from '../spotify/api'
@@ -17,6 +17,7 @@ const WAITS = [
   [600, '10 minutes'],
 ] as const
 
+const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 const percent = (v: number) => `${Math.round(v * 100)}%`
 
 /** Every setting in one place. Personal ones are saved on this device; game rules belong to the host. */
@@ -24,7 +25,12 @@ export function SettingsScreen() {
   const app = useApp()
   const s = app.settings
   const [problem, setProblem] = useState('')
-  const mod = desktop?.platform === 'darwin' ? '⌘⇧' : 'Ctrl+Shift+'
+  const [overlayUp, setOverlayUp] = useState(false)
+  useEffect(() => {
+    if (isOverlay) return
+    void desktop?.overlayVisible().then(setOverlayUp)
+    return desktop?.onOverlayChange(setOverlayUp)
+  }, [])
   const options = app.view?.snap?.game.options ?? DEFAULT_OPTIONS
   const host = !!app.view?.isHost
   const game = (patch: Partial<GameOptions>) => setGameOptions({ ...options, ...patch })
@@ -41,6 +47,12 @@ export function SettingsScreen() {
 
   return (
     <div class="settings-screen">
+      {desktop && !isOverlay && (
+        <>
+          <button disabled={!overlayUp} onClick={() => desktop!.arrangeOverlay()}>✥ Arrange the overlay</button>
+          <p class="muted">{overlayUp ? 'Unlocks it so you can drag and resize the panel, cameras and popups.' : 'Turn the overlay on to arrange it.'}</p>
+        </>
+      )}
       <section>
         <h3>Drink cameras</h3>
         <label>
@@ -56,10 +68,6 @@ export function SettingsScreen() {
         {desktop && (
           <>
             {slider('Overlay opacity', 'camOpacity', percent)}
-            <p class="muted">
-              To move the cameras, press <kbd>{mod}G</kbd> and drag them; drag their corner to resize.
-            </p>
-            <button onClick={() => updateSettings({ camX: defaults.camX, camY: defaults.camY })}>Put cameras back at the bottom</button>
           </>
         )}
       </section>
@@ -70,7 +78,7 @@ export function SettingsScreen() {
         {desktop && (
           <>
             {slider('Overlay popup size', 'popupScale', percent)}
-            {slider('Overlay popup distance from the top', 'popupY', percent)}
+            {slider('Overlay popup height, top to bottom', 'popupY', percent)}
           </>
         )}
       </section>
@@ -112,7 +120,13 @@ export function SettingsScreen() {
         </label>
       </section>
 
-      <button onClick={() => updateSettings(resetSettings(s))}>Reset looks and timing</button>
+      <details>
+        <summary>Advanced</summary>
+        <button disabled={!app.canUndo} onClick={undoSettings}>↶ Undo last settings change</button>
+        <button onClick={() => updateSettings(resetLayout(s))}>Reset sizes and positions</button>
+        <button onClick={() => updateSettings(resetSettings(s))}>Reset all looks and timing</button>
+        <p class="muted">Undo also takes back a reset. None of these touch your camera choice, the game's rules or connections.</p>
+      </details>
     </div>
   )
 }
