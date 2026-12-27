@@ -20,18 +20,26 @@ export function playerColor(id: string) {
 /** Players and rules: the part used mid-game, shared by the app and the overlay. */
 export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
   const [armed, setArmed] = useState<Rule | null>(null)
+  const [picked, setPicked] = useState('')
   const snap = app.view?.snap
   if (!snap) return null
   const { players, ruleset } = snap.game
 
+  // Either order works: rule then player, or player then rule.
+  const who = players.find((p) => p.id === picked)
+  const fire = (rule: Rule, targetId?: string) => {
+    act({ type: 'trigger', ruleId: rule.id, targetId })
+    setArmed(null)
+    setPicked('')
+  }
   const choose = (rule: Rule) => {
-    if (rule.type === 'all' || rule.type === 'pace') act({ type: 'trigger', ruleId: rule.id })
+    if (rule.type === 'all' || rule.type === 'pace') fire(rule)
+    else if (who) fire(rule, who.id)
     else setArmed(armed?.id === rule.id ? null : rule)
   }
   const target = (id: string) => {
-    if (!armed) return
-    act({ type: 'trigger', ruleId: armed.id, targetId: id })
-    setArmed(null)
+    if (armed) fire(armed, id)
+    else setPicked(picked === id ? '' : id)
   }
 
   return (
@@ -39,7 +47,7 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
       <ul class={`players ${armed ? 'picking' : ''}`}>
         {players.map((p) => (
           <li key={p.id}>
-            <button class={`player ${snap.online.includes(p.id) ? '' : 'away'}`} style={{ '--who': playerColor(p.id) }} disabled={!armed} onClick={() => target(p.id)}>
+            <button class={`player ${snap.online.includes(p.id) ? '' : 'away'} ${picked === p.id ? 'picked' : ''}`} style={{ '--who': playerColor(p.id) }} aria-pressed={picked === p.id} onClick={() => target(p.id)}>
               <span class="name">
                 {p.name}
                 {p.id === app.meId && <small> you</small>}
@@ -50,9 +58,10 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
           </li>
         ))}
       </ul>
-      {armed && (
+      {(armed || who) && (
         <p class="prompt" role="status">
-          {armed.type === 'one' ? 'Who drinks?' : 'Who is spared?'} <button class="ghost" onClick={() => setArmed(null)}>Cancel</button>
+          {armed ? (armed.type === 'one' ? 'Who drinks?' : 'Who is spared?') : `What happened to ${who!.name}?`}
+          <button class="ghost" onClick={() => (setArmed(null), setPicked(''))}>Cancel</button>
         </p>
       )}
       <ul class={`rules ${compact ? 'compact' : ''}`}>

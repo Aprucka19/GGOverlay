@@ -72,6 +72,7 @@ function createOverlay() {
   overlay.once('ready-to-show', () => overlay.showInactive())
   overlay.on('closed', () => {
     overlay = null
+    if (!quitting) setAccessory(false)
     interactive = false
     clearInterval(keepOnTop)
     clearInterval(watchCursor)
@@ -108,9 +109,22 @@ function followCursor() {
   }
 }
 
+/**
+ * A regular Mac app that gets clicked is brought forward, and macOS slides to the desktop its main
+ * window is on, away from a fullscreen game. An accessory app (no Dock icon) is left where it is, so
+ * we are one for as long as the overlay is up. The tray icon still opens the main window.
+ */
+function setAccessory(on) {
+  if (process.platform !== 'darwin') return
+  app.setActivationPolicy(on ? 'accessory' : 'regular')
+  if (!on) app.dock?.show()
+}
+
 function setOverlay(visible) {
-  if (visible && !overlay) createOverlay()
-  else if (!visible && overlay) overlay.destroy()
+  if (visible && !overlay) {
+    setAccessory(true)
+    createOverlay()
+  } else if (!visible && overlay) overlay.destroy()
   updateTray()
 }
 

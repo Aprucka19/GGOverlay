@@ -117,6 +117,17 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
     return corner.y + corner.height <= screenHeight
   }).toBe(true)
   await dragBy('.handle', 0, -screenHeight)
+  // Dragged hard left, the panel stays on screen and the soundboard opens to its right.
+  const screenWidth = await first.evaluate(() => innerWidth)
+  await dragBy('.handle', -screenWidth, 0)
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.x)).toBe(0)
+  await first.getByRole('button', { name: 'Soundboard' }).click()
+  const side = (await first.locator('.panel.side').boundingBox())!
+  const main0 = (await panel.boundingBox())!
+  expect(side.x).toBeGreaterThanOrEqual(main0.x + main0.width)
+  expect(side.x + side.width).toBeLessThanOrEqual(screenWidth)
+  await first.getByRole('button', { name: 'Soundboard' }).click()
+  await dragBy('.handle', screenWidth, 0)
   const before = (await panel.boundingBox())!
   await dragBy('.handle', -200, 100)
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBe(-200)

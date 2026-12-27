@@ -38,6 +38,15 @@ test('two devices play, undo, edit rules and survive the host leaving', async ({
   await host.getByRole('button', { name: 'Undo' }).first().click()
   await expect(sipsOf(guest, 'Hanna')).toContainText('0 sips')
 
+  // Player first, then the rule. Everyone is told, including those who do not drink.
+  await host.locator('.player', { hasText: 'Gus' }).click()
+  await host.getByRole('button', { name: /Team-Kills/ }).click()
+  await expect(guest.locator('.alert')).toContainText('5 sips')
+  await expect(host.locator('.announce')).toContainText('Gus drinks 5 sips')
+  await guest.locator('.alert').click()
+  await host.getByRole('button', { name: 'Undo' }).first().click()
+  await expect(sipsOf(guest, 'Gus')).toContainText('0 sips')
+
   await host.getByRole('button', { name: /Mission Failed/ }).click()
   await expect(sipsOf(guest, 'Gus')).toContainText('5 sips')
   await guest.locator('.alert').click()
