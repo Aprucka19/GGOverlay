@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
 import { clock, describeSips, drinksFromSips } from '../../core/format'
+import { isAutomatic } from '../../core/integrations'
 import type { Rule, RuleType } from '../../core/types'
 import type { AppState } from '../controller'
 import { act } from '../controller'
@@ -60,7 +61,10 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
           <li key={r.id}>
             <button class={`rule ${armed?.id === r.id ? 'armed' : ''}`} onClick={() => choose(r)} title={RULE_KIND[r.type].label}>
               <span aria-hidden="true">{RULE_KIND[r.type].icon}</span>
-              <span class="trigger">{r.trigger}</span>
+              <span class="trigger">
+                {r.trigger}
+                {isAutomatic(r, ruleset) && <span class="bolt" title="Fires by itself for connected players"> ⚡</span>}
+              </span>
               <small>{describeSips(r.sips)}</small>
             </button>
           </li>

@@ -1,0 +1,99 @@
+{
+  "format": "ggoverlay/ruleset",
+  "version": 2,
+  "name": "Slay the Spire 2",
+  "author": "Alex Prucka",
+  "description": "Co-op climb, medium night. Most rules fire by themselves.",
+  "game": "sts2",
+  "pace": null,
+  "rules": [
+    {
+      "id": "r0",
+      "type": "one",
+      "trigger": "Dies in a fight",
+      "message": "{player} fell in battle. Drink {drink}.",
+      "sips": 4,
+      "event": "death"
+    },
+    {
+      "id": "r1",
+      "type": "one",
+      "trigger": "Loses 20+ HP in one enemy turn",
+      "message": "{player} got flattened. Drink {drink}.",
+      "sips": 2,
+      "event": "big-hit"
+    },
+    {
+      "id": "r2",
+      "type": "others",
+      "trigger": "Finishes a fight without losing HP",
+      "message": "{player} came out untouched. Everyone else drinks {drink}.",
+      "sips": 1,
+      "event": "flawless"
+    },
+    {
+      "id": "r3",
+      "type": "one",
+      "trigger": "Uses a potion",
+      "message": "{player} had a potion. Have {drink} with it.",
+      "sips": 1,
+      "event": "potion"
+    },
+    {
+      "id": "r4",
+      "type": "one",
+      "trigger": "Heals at a campfire instead of upgrading",
+      "message": "{player} took a nap by the fire. Drink {drink}.",
+      "sips": 2,
+      "event": "rest-heal"
+    },
+    {
+      "id": "r5",
+      "type": "one",
+      "trigger": "Loses rock-paper-scissors for a relic",
+      "message": "{player} lost the throw. Drink {drink}.",
+      "sips": 3,
+      "event": "rps-loss"
+    },
+    {
+      "id": "r6",
+      "type": "one",
+      "trigger": "Loses a split vote on the map path",
+      "message": "{player} was outvoted. Drink {drink}.",
+      "sips": 2,
+      "event": "outvoted"
+    },
+    {
+      "id": "r7",
+      "type": "one",
+      "trigger": "Gets a curse added to their deck",
+      "message": "{player} picked up a curse. Drink {drink}.",
+      "sips": 3,
+      "event": "curse"
+    },
+    {
+      "id": "r8",
+      "type": "all",
+      "trigger": "Elite defeated",
+      "message": "Elite down. Everyone drinks {drink}.",
+      "sips": 1,
+      "event": "elite-down"
+    },
+    {
+      "id": "r9",
+      "type": "all",
+      "trigger": "Boss defeated",
+      "message": "Boss down! Everyone drinks {drink}.",
+      "sips": 3,
+      "event": "boss-down"
+    },
+    {
+      "id": "r10",
+      "type": "all",
+      "trigger": "Run ends, win or lose",
+      "message": "The run is over. Everyone drinks {drink}.",
+      "sips": 6,
+      "event": "run-end"
+    }
+  ]
+}

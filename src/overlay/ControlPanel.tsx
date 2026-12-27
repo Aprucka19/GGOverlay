@@ -15,8 +15,11 @@ type Tab = keyof typeof TABS
 
 /** The settings and information of the app window, drawn over the game. */
 export function ControlPanel({ app, close }: { app: AppState; close: () => void }) {
-  const [tab, setTab] = useState<Tab>('connections')
+  const [chosen, setTab] = useState<Tab | ''>('')
   const snap = app.view?.snap
+  const automatic = !!snap?.game.ruleset.game
+  const tabs = (Object.keys(TABS) as Tab[]).filter((id) => automatic || id !== 'connections')
+  const tab = chosen && tabs.includes(chosen) ? chosen : tabs[0]
   const me = snap?.game.players.find((p) => p.id === app.meId)
   const invite = `${webBase()}#join=${app.code}`
   if (!snap) return null
@@ -27,8 +30,8 @@ export function ControlPanel({ app, close }: { app: AppState; close: () => void 
         <button class="ghost" aria-label="Close settings" onClick={close}>✕</button>
       </header>
       <nav class="tabs">
-        {Object.entries(TABS).map(([id, label]) => (
-          <button class={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => setTab(id as Tab)}>{label}</button>
+        {tabs.map((id) => (
+          <button class={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => setTab(id)}>{TABS[id]}</button>
         ))}
       </nav>
       <div class="body">

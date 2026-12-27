@@ -54,6 +54,10 @@ To build a Discord server's soundboard into the app: create a bot at
 
 ## Rulesets
 
+Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡, for games the app can
+watch; currently Slay the Spire 2). You can make and adjust either kind. Support for another game
+comes with a new release. See [automatic triggering](docs/auto-triggers.md).
+
 - **Make** one in the app (Rulesets → New).
 - **Make with AI:** Rulesets → Make with AI gives you a prompt for any chatbot. Design the rules together,
   then paste its final answer back (or save it as a `.json` file and import that).

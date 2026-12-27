@@ -106,7 +106,9 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
     case 'trigger': {
       const rule = state.ruleset.rules.find((r) => r.id === action.ruleId)
       const detected = typeof action.key === 'string' ? action.key.slice(0, 80) : undefined
-      return rule ? fire(state, rule, action.targetId, now, detected) : state
+      // A detection made against other rules (the set was just switched) must not fire a namesake.
+      const stale = detected !== undefined && !(rule?.event && detected.startsWith(`${state.ruleset.game}:`))
+      return rule && !stale ? fire(state, rule, action.targetId, now, detected) : state
     }
     case 'link': {
       const me = state.players.find((p) => p.id === actorId)

@@ -25,17 +25,23 @@ const name = text(raw.name, 60)
 if (!name) fail('the ruleset needs a name')
 if (!Array.isArray(raw.rules) || !raw.rules.length || raw.rules.length > 60) fail('it needs between 1 and 60 rules')
 
+// Game and event ids are only ever looked up, so their shape is all that needs checking.
+const slugId = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : '')
+const game = slugId(raw.game)
+
 const ruleset = {
   format: 'ggoverlay/ruleset',
   version: 2,
   name,
   author: text(raw.author, 40),
   description: text(raw.description, 240),
+  ...(game && { game }),
   pace: raw.pace ? { minutes: int(raw.pace.minutes, 240), sips: int(raw.pace.sips, 200) } : null,
   rules: raw.rules.map((r, i) => {
     const trigger = text(r?.trigger, 120)
     if (!trigger || !['one', 'all', 'others', 'pace'].includes(r.type)) fail(`rule ${i + 1} is incomplete`)
-    return { id: `r${i}`, type: r.type, trigger, message: text(r.message, 200), sips: int(r.sips, 200) }
+    const event = game && r.type !== 'pace' ? slugId(r.event) : ''
+    return { id: `r${i}`, type: r.type, trigger, message: text(r.message, 200), sips: int(r.sips, 200), ...(event && { event }) }
   }),
 }
 

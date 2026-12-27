@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { integration } from '../../core/integrations'
 import { CODE_LENGTH, normalizeCode, prettyCode } from '../../net/crypto'
 import { hostGame, joinGame, resumeGame, useApp } from '../controller'
 import { desktop } from '../desktop'
@@ -59,9 +60,12 @@ export function Home({ invite, openLibrary }: { invite: string; openLibrary: () 
         <label>
           Ruleset
           <select value={pick} onChange={(e) => setPick(Number(e.currentTarget.value))}>
-            {sets.map((r, i) => <option value={i}>{r.name} ({r.rules.length} rules)</option>)}
+            {sets.map((r, i) => <option value={i}>{r.game ? '⚡ ' : ''}{r.name} ({r.rules.length} rules)</option>)}
           </select>
         </label>
+        {sets[pick]?.game && (
+          <p class="muted">⚡ Automatic for {integration(sets[pick].game)?.name ?? 'a newer version of GGOverlay'}: each player connects their own game after joining.</p>
+        )}
         <button class="primary wide" disabled={!named} onClick={() => void hostGame(sets[pick])}>Host game</button>
         {!named && <p class="muted">Enter your name first.</p>}
       </section>

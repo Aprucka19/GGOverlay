@@ -152,3 +152,4 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .splash strong { font-size: 4.5rem; line-height: 1.05; color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.kind { color: var(--accent); font-size: .85rem; }

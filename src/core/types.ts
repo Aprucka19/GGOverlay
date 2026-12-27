@@ -9,6 +9,8 @@ export interface Rule {
   /** Announcement shown when fired. {player} and {drink} are filled in. */
   message: string
   sips: number
+  /** In an automatic ruleset, the game event that fires this rule. Absent: reported by hand. */
+  event?: string
 }
 
 export interface Ruleset {
@@ -17,6 +19,8 @@ export interface Ruleset {
   name: string
   author: string
   description: string
+  /** The game this ruleset is wired to (see integrations.ts). Absent: a manual ruleset. */
+  game?: string
   /** Every `minutes`, anyone behind `sips` x (times elapsed) catches up. */
   pace: { minutes: number; sips: number } | null
   rules: Rule[]

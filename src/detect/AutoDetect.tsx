@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { act, useApp } from '../app/controller'
 import type { Link } from '../core/types'
-import { toAction } from './autofire'
+import { desktop } from '../app/desktop'
+import { automaticRules, eventOf } from '../core/integrations'
+import { toActions, type Detection } from './autofire'
 import { useConfig, type Config } from './config'
-import type { Detection } from './games'
 
 interface DetectApi {
   set(config: Config | null): void
@@ -30,27 +31,33 @@ export function AutoDetect() {
     if (!detectApi) return
     const offEvent = detectApi.onEvent((found) => {
       const { view, meId } = latest.current
-      const action = view?.snap && toAction(found, view.snap.game, meId)
-      if (action) act(action)
+      if (view?.snap) toActions(found, view.snap.game, meId).forEach(act)
     })
     const offStatus = detectApi.onStatus(setProblem)
     const offRunning = detectApi.onRunning(setRunning)
     return () => (offEvent(), offStatus(), offRunning())
   }, [])
 
+  // Only watch while the rules in play are for the connected game, and only read the screen if
+  // one of them needs it.
+  const ruleset = app.view?.snap?.game.ruleset
+  const active = !!config.game && ruleset?.game === config.game
+  const screen =
+    active && config.screen && desktop?.platform === 'darwin' && automaticRules(ruleset!).some((r) => eventOf(ruleset!.game, r.event)!.needs === 'screen')
+
   useEffect(() => {
     setProblem('')
     setRunning(false)
-    detectApi?.set(config.game ? config : null)
+    detectApi?.set(active ? { game: config.game, screen, mates: config.mates } : null)
     return () => detectApi?.set(null)
-  }, [config.game, config.screen, config.mates])
+  }, [active, config.game, screen, config.mates])
 
   const me = app.view?.snap?.game.players.find((p) => p.id === app.meId)
-  const link: Link | null = config.game
+  const link: Link | null = active
     ? {
         game: config.game,
         state: !running ? 'waiting' : problem ? 'problem' : 'connected',
-        screen: config.screen,
+        screen,
         mates: config.mates,
         ...(running && problem && { note: problem }),
       }

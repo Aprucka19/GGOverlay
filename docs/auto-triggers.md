@@ -1,8 +1,38 @@
 # Automatic rule triggering (prototype)
 
-Each desktop player can let GGOverlay watch their own game and fire rules. It is off until they
-pick a game under **Connections**, on the game screen or from the overlay's **Settings &
-connections** button. What fired is listed there with Undo.
+## Two kinds of ruleset
+
+| | Manual | Automatic |
+|---|---|---|
+| Marked | nothing | ⚡ in lists, on rules and on the game screen |
+| `game` field | absent | an integration id, such as `sts2` |
+| Rules | tapped by hand | each may name an `event`; the rest are tapped |
+| Connections | not shown, nothing is watched | each player connects their own game |
+
+Anyone can write or adjust rulesets of either kind for the games the app already knows. **A new
+game, or a new event for a known game, needs a new release**, tested against that game first.
+
+How the interactions are settled:
+
+- Only an explicit `event` fires a rule. Wording never does; it is used to *suggest* events when a
+  manual set is made automatic in the editor.
+- Table events (elite, boss, run end) can only be "everyone drinks". Events that happen to one
+  player can be one, everyone else, or everyone. "Keep pace" rules are never automatic.
+- Several rules may name the same event; all of them fire.
+- Watching runs only while the rules in play are for the game this computer connected. Switching
+  to a manual set or another game stops it and clears the connection. The screen is read only if a
+  rule needs it and the player allowed it.
+- A detection made against rules that were just switched is refused.
+- A player who is not connected reports by hand. Manual tapping always works, including on ⚡
+  rules; a tap and a detection within 10 seconds count once.
+- A game or event this version does not know is kept intact, shown as needing a newer version, and
+  never fired. Rulesets can therefore be shared ahead of an update.
+- Versions up to 2.1.0 drop `game` and `event`, so a host on one turns an automatic set into a
+  manual one. **A release with this feature needs a new version number** so players are told to
+  update.
+
+Each desktop player is off until they press **Connect** under Connections, on the game screen or
+from the overlay's settings button. What fired is listed there with Undo.
 
 ## Connections
 
@@ -70,8 +100,9 @@ Other limits:
 - `desktop/detect/` (main process): a *source* per game. It watches files or the screen and emits
   `{ type, who: 'me' | 'mate' | 'all', at }`. `tail.cjs`, `screen.cjs` and `hp.cjs` know nothing
   about any game.
-- `src/detect/` (page): `games.ts` maps event types to rules, `autofire.ts` turns an event into an
-  ordinary `trigger` action, `AutoDetect.tsx` runs the detector and publishes the connection (it
+- `src/core/integrations.ts`: the games and events the app knows, used by the editor, the ruleset
+  checks and detection.
+- `src/detect/` (page): `autofire.ts` turns an event into ordinary `trigger` actions, `AutoDetect.tsx` runs the detector and publishes the connection (it
   draws nothing), `Connections.tsx` is the panel.
 - The engine counts a detection once: the action carries a `key` naming the moment (the map
   position, not a clock), so two machines reporting one boss kill score it once, and an undone
@@ -85,8 +116,10 @@ Other limits:
    `{ emit, status, mates, screenReader }` and returns `{ close() }`. Keep line parsing pure and
    test it with real lines. `at` must be the same on every player's machine.
 3. List it in `SOURCES` in `desktop/detect/index.cjs`, and its process names in `PROCESSES`.
-4. Add bindings to `GAMES` in `src/detect/games.ts`. A binding names a rule id and the wording its
-   trigger should have, so a ruleset numbered differently cannot misfire.
+4. Add the game and its events to `INTEGRATIONS` in `src/core/integrations.ts`. Mark table events
+   and anything needing the screen or the run host, and note how far each has been tested.
+5. Ship a built-in ruleset for it in `rulesets/` (`node scripts/build-rulesets.mjs` reindexes), add
+   tests, verify against the running game, then release with a new version number.
 
 For a screen-only game the source takes a capture region (fractions of the display) and reads
 text from it with `screenReader.text()`. The only recogniser so far is Apple's Vision

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { describeSips, drinksFromSips } from '../core/format'
 import type { GameEvent, Rule } from '../core/types'
+import { isAutomatic } from '../core/integrations'
 import { prettyCode } from '../net/crypto'
 import { act, updateSettings, useApp, useNewEvents } from '../app/controller'
 import { desktop } from '../app/desktop'
@@ -146,7 +147,7 @@ export function Overlay() {
               setControl(!control)
             }}
           >
-            ⚙️ Settings &amp; connections
+            ⚙️ Settings{snap.game.ruleset.game && ' & connections'}
           </button>
         )}
         {!snap && <p class="muted">{app.code ? status(app).text : 'Host or join a game in the main window.'}</p>}
@@ -164,7 +165,7 @@ export function Overlay() {
         )}
         {snap && mode === 'locked' && !s.compact && (
           <ul class="keys">
-            {snap.game.ruleset.rules.map((r) => <li>{RULE_KIND[r.type].icon} {r.trigger}</li>)}
+            {snap.game.ruleset.rules.map((r) => <li>{RULE_KIND[r.type].icon} {r.trigger}{isAutomatic(r, snap.game.ruleset) && ' ⚡'}</li>)}
           </ul>
         )}
         {snap && (mode === 'unlocked' || mode === 'hover') && (

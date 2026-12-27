@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply, newGame, upsertPlayer } from '../../src/core/engine'
 import { sanitizeRuleset } from '../../src/core/rulesets'
 import type { GameState } from '../../src/core/types'
-import { toAction } from '../../src/detect/autofire'
-import { GAMES, ruleFor } from '../../src/detect/games'
+import { automaticRules, coveredRules, INTEGRATIONS, suggestEvent } from '../../src/core/integrations'
+import { toActions } from '../../src/detect/autofire'
 
 const require = createRequire(import.meta.url)
 const { createParser } = require('../../desktop/detect/sts2-log.cjs')
@@ -196,47 +196,93 @@ describe('following the files', () => {
 
 const spire = sanitizeRuleset({
   name: 'Spire',
+  game: 'sts2',
   rules: [
-    { id: 'r3', type: 'one', trigger: 'Uses a potion', sips: 1 },
-    { id: 'r8', type: 'all', trigger: 'Elite defeated', sips: 1 },
+    { id: 'r3', type: 'one', trigger: 'Uses a potion', sips: 1, event: 'potion' },
+    { id: 'r8', type: 'all', trigger: 'Elite defeated', sips: 1, event: 'elite-down' },
   ],
 })
-const table = () => upsertPlayer(upsertPlayer(newGame(spire, 0), 'a', 'Ann', 1), 'b', 'Ben', 1)
+const table = (rules = spire) => upsertPlayer(upsertPlayer(newGame(rules, 0), 'a', 'Ann', 1), 'b', 'Ben', 1)
 const sips = (s: GameState) => s.players.map((p) => p.sips)
+const potionAt = (at: string, who: 'me' | 'mate' = 'me') => ({ game: 'sts2', type: 'potion', who, at })
+const fireOn = (state: GameState, actor: string, found: Parameters<typeof toActions>[0], now: number) =>
+  toActions(found, state, actor).reduce((s, action) => apply(s, actor, action, now), state)
 
 describe('firing what was detected', () => {
-  const potionAt = (at: string) => ({ game: 'sts2', type: 'potion', who: 'me' as const, at })
-
-  it('binds by trigger wording, so another ruleset numbered differently cannot misfire', () => {
-    const [sts2] = GAMES
-    expect(ruleFor(sts2, 'potion', spire)?.id).toBe('r3')
-    expect(ruleFor(sts2, 'elite-down', sanitizeRuleset([{ id: 'r8', trigger: 'Team kill' }]))).toBeUndefined()
-  })
-
   it('counts a shared event once however many machines report it, and keeps it undoable', () => {
     const found = { game: 'sts2', type: 'elite-down', who: 'all' as const, at: '0.1.1' }
-    let state = apply(table(), 'a', toAction(found, table(), 'a')!, 1000)
-    state = apply(state, 'b', toAction(found, state, 'b')!, 40_000)
+    let state = fireOn(table(), 'a', found, 1000)
+    state = fireOn(state, 'b', found, 40_000)
     expect(sips(state)).toEqual([1, 1])
     expect(state.log.at(-1)!.auto).toBe(true)
     state = apply(state, 'a', { type: 'undo', seq: state.seq }, 41_000)
-    state = apply(state, 'b', toAction(found, state, 'b')!, 42_000)
-    expect(sips(state)).toEqual([0, 0])
+    expect(sips(fireOn(state, 'b', found, 42_000))).toEqual([0, 0])
   })
 
   it('counts two potions in a row, but not one a person just reported', () => {
-    let state = apply(table(), 'a', toAction(potionAt('1'), table(), 'a')!, 1000)
-    state = apply(state, 'a', toAction(potionAt('1#2'), state, 'a')!, 2000)
+    let state = fireOn(table(), 'a', potionAt('1'), 1000)
+    state = fireOn(state, 'a', potionAt('1#2'), 2000)
     expect(sips(state)).toEqual([2, 0])
     state = apply(state, 'b', { type: 'trigger', ruleId: 'r3', targetId: 'a' }, 60_000)
-    state = apply(state, 'a', toAction(potionAt('2'), state, 'a')!, 62_000)
-    expect(sips(state)).toEqual([3, 0])
+    expect(sips(fireOn(state, 'a', potionAt('2'), 62_000))).toEqual([3, 0])
+  })
+
+  it('counts each player when a personal moment makes everyone drink, once each', () => {
+    const all = sanitizeRuleset({ game: 'sts2', rules: [{ id: 'p', type: 'all', trigger: 'Potion!', event: 'potion' }] })
+    let state = fireOn(table(all), 'a', potionAt('1'), 1000)
+    state = fireOn(state, 'b', potionAt('1'), 2000)
+    expect(sips(state)).toEqual([2, 2])
+    // The host's machine reporting Ben's same potion adds nothing.
+    expect(sips(fireOn(state, 'a', potionAt('1', 'mate'), 3000))).toEqual([2, 2])
   })
 
   it('names the teammate only when there is exactly one', () => {
-    const found = { game: 'sts2', type: 'potion', who: 'mate' as const, at: '1' }
-    expect(toAction(found, table(), 'a')).toMatchObject({ targetId: 'b' })
-    expect(toAction(found, upsertPlayer(table(), 'c', 'Cat', 1), 'a')).toBeNull()
+    expect(toActions(potionAt('1', 'mate'), table(), 'a')).toMatchObject([{ targetId: 'b' }])
+    expect(toActions(potionAt('1', 'mate'), upsertPlayer(table(), 'c', 'Cat', 1), 'a')).toEqual([])
+  })
+
+  it('never fires a manual ruleset, whatever its rules are called', () => {
+    const manual = sanitizeRuleset({ rules: [{ id: 'r3', type: 'one', trigger: 'Uses a potion', event: 'potion' }] })
+    expect(manual.rules[0].event).toBeUndefined()
+    expect(toActions(potionAt('1'), table(manual), 'a')).toEqual([])
+    expect(toActions({ ...potionAt('1'), game: 'other' }, table(), 'a')).toEqual([])
+  })
+
+  it('refuses a detection made against rules that have just been switched', () => {
+    const [action] = toActions(potionAt('1'), table(), 'a')
+    const manual = table(sanitizeRuleset({ rules: [{ id: 'r3', type: 'one', trigger: 'Something else' }] }))
+    expect(apply(manual, 'a', action, 1000)).toBe(manual)
+  })
+})
+
+describe('automatic rulesets', () => {
+  const ruleset = (rule: object, game = 'sts2') => sanitizeRuleset({ game, rules: [{ id: 'x', trigger: 't', ...rule }] })
+
+  it('drops events that could never fire as written', () => {
+    expect(ruleset({ type: 'one', event: 'boss-down' }).rules[0].event).toBeUndefined()
+    expect(ruleset({ type: 'pace', event: 'potion' }).rules[0].event).toBeUndefined()
+  })
+
+  it('keeps games and events from a newer version, without firing them here', () => {
+    const future = ruleset({ type: 'one', event: 'goal' }, 'rocket-league')
+    expect([future.game, future.rules[0].event]).toEqual(['rocket-league', 'goal'])
+    expect(automaticRules(future)).toEqual([])
+    expect(automaticRules(ruleset({ type: 'one', event: 'not-yet' }))).toEqual([])
+  })
+
+  it('knows what each connection can report', () => {
+    const both = sanitizeRuleset({ game: 'sts2', rules: [{ trigger: 'a', event: 'potion' }, { trigger: 'b', event: 'big-hit' }] })
+    const link = { game: 'sts2', state: 'connected' as const, screen: false, mates: false }
+    expect(coveredRules(both, link)).toHaveLength(1)
+    expect(coveredRules(both, { ...link, screen: true })).toHaveLength(2)
+    expect(coveredRules(both, { ...link, game: 'other' })).toEqual([])
+  })
+
+  it('ships a Slay the Spire 2 set using every event, and can suggest the same from wording', () => {
+    const set = sanitizeRuleset(JSON.parse(fs.readFileSync('rulesets/slay-the-spire-2.json', 'utf8')))
+    const events = INTEGRATIONS[0].events.map((e) => e.id)
+    expect(set.rules.map((r) => r.event)).toEqual(events)
+    expect(set.rules.map((r) => suggestEvent('sts2', r))).toEqual(events)
   })
 })
 

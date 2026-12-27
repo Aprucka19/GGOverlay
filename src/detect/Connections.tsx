@@ -2,23 +2,18 @@ import { useState } from 'preact/hooks'
 import { act, type AppState } from '../app/controller'
 import { playerColor } from '../app/screens/Board'
 import { Sheet } from '../app/ui'
+import { desktop } from '../app/desktop'
+import { automaticRules, coveredRules, eventOf, integration, type Integration } from '../core/integrations'
 import type { Player, Ruleset } from '../core/types'
 import { detectApi } from './AutoDetect'
 import { useConfig } from './config'
-import { GAMES, ruleFor, type GameDefinition } from './games'
 import './detect.css'
 
-const gameOf = (id: string) => GAMES.find((g) => g.id === id)
-const automatic = (game: GameDefinition, ruleset: Ruleset) => {
-  const ids = new Set(game.bindings.map((b) => ruleFor(game, b.event, ruleset)?.id).filter(Boolean))
-  return ruleset.rules.filter((r) => ids.has(r.id))
-}
-
 type Tone = 'connected' | 'waiting' | 'problem' | 'off' | 'away'
-function describe(p: Player, online: boolean): { tone: Tone; short: string; long: string } {
+function describe(p: Player, online: boolean, game: string): { tone: Tone; short: string; long: string } {
   if (!online) return { tone: 'away', short: 'Away', long: 'Not in the room right now.' }
-  if (!p.link) return { tone: 'off', short: 'Not set up', long: 'No game connected.' }
-  const name = gameOf(p.link.game)?.name ?? p.link.game
+  if (!p.link || p.link.game !== game) return { tone: 'off', short: 'Not set up', long: 'No game connected.' }
+  const name = integration(game)?.name ?? game
   const extras = [p.link.screen && 'reading HP', p.link.mates && 'also reporting their teammate'].filter(Boolean)
   const tail = extras.length ? ` · ${extras.join(' · ')}` : ''
   if (p.link.state === 'problem') return { tone: 'problem', short: 'Needs attention', long: `${name}${tail}. ${p.link.note ?? ''}` }
@@ -30,14 +25,18 @@ function describe(p: Player, online: boolean): { tone: Tone; short: string; long
 export function ConnectionsStrip({ app }: { app: AppState }) {
   const [open, setOpen] = useState(false)
   const snap = app.view?.snap
-  if (!snap) return null
+  // A manual ruleset has nothing to connect to.
+  if (!snap?.game.ruleset.game) return null
+  const id = snap.game.ruleset.game
+  const game = integration(id)
+  if (!game) return <p class="notice">This ruleset is automatic for a game this version does not know. Update GGOverlay, or report by hand.</p>
   const me = snap.game.players.find((p) => p.id === app.meId)
   return (
     <>
       <button class="connections-strip" onClick={() => setOpen(true)}>
-        <b>🔌 Connections</b>
+        <b>⚡ {game.name}</b>
         {snap.game.players.map((p) => {
-          const d = describe(p, snap.online.includes(p.id))
+          const d = describe(p, snap.online.includes(p.id), id)
           return (
             <span class="chip">
               <i class={`dot ${d.tone}`} />
@@ -45,7 +44,7 @@ export function ConnectionsStrip({ app }: { app: AppState }) {
             </span>
           )
         })}
-        {detectApi && me && !me.link && <span class="cta">Connect your game ›</span>}
+        {detectApi && me && me.link?.game !== id && <span class="cta">Connect your game ›</span>}
       </button>
       {open && (
         <Sheet title="Connections" onClose={() => setOpen(false)}>
@@ -59,17 +58,19 @@ export function ConnectionsStrip({ app }: { app: AppState }) {
 /** Set up this computer, and see what everyone else has set up. */
 export function Connections({ app }: { app: AppState }) {
   const snap = app.view?.snap
-  if (!snap) return null
-  const { game } = snap
-  const fired = game.log.filter((e) => e.auto).slice(-5).reverse()
+  const game = integration(snap?.game.ruleset.game)
+  if (!snap || !game) return null
+  const { ruleset, players, log } = snap.game
+  const fired = log.filter((e) => e.auto).slice(-5).reverse()
+  const total = automaticRules(ruleset).length
   return (
     <div class="connections">
-      <YourGame ruleset={game.ruleset} />
+      <YourGame game={game} ruleset={ruleset} players={players.length} />
       <h3>At the table</h3>
       <ul class="plain people">
-        {game.players.map((p) => {
-          const d = describe(p, snap.online.includes(p.id))
-          const linked = p.link && gameOf(p.link.game)
+        {players.map((p) => {
+          const d = describe(p, snap.online.includes(p.id), game.id)
+          const linked = p.link?.game === game.id && d.tone !== 'away'
           return (
             <li key={p.id} style={{ '--who': playerColor(p.id) }}>
               <div class="row">
@@ -84,12 +85,13 @@ export function Connections({ app }: { app: AppState }) {
               </div>
               <small>
                 {d.long}
-                {linked && ` · ${automatic(linked, game.ruleset).length} of ${game.ruleset.rules.length} rules automatic`}
+                {linked ? ` · ${coveredRules(ruleset, p.link!).length} of ${total} automatic rules` : ' Report theirs by hand.'}
               </small>
             </li>
           )
         })}
       </ul>
+      <p class="muted">Rules marked ⚡ fire by themselves for connected players. Table events such as a boss kill need only one of you connected.</p>
       {fired.length > 0 && (
         <>
           <h3>Fired automatically</h3>
@@ -107,41 +109,43 @@ export function Connections({ app }: { app: AppState }) {
   )
 }
 
-function YourGame({ ruleset }: { ruleset: Ruleset }) {
+function YourGame({ game, ruleset, players }: { game: Integration; ruleset: Ruleset; players: number }) {
   const [config, change] = useConfig()
-  const game = gameOf(config.game)
   if (!detectApi)
-    return <p class="notice">To have rules fire by themselves, open GGOverlay as the desktop app on the computer you play on.</p>
-  const rules = game ? automatic(game, ruleset) : []
+    return <p class="notice">To have rules fire by themselves, open GGOverlay as the desktop app on the computer you play {game.name} on.</p>
+  const connected = config.game === game.id
+  const rules = automaticRules(ruleset)
+  const needs = (kind: 'screen' | 'run-host') => rules.some((r) => eventOf(game.id, r.event)!.needs === kind)
   return (
     <section class="your-game">
-      <label>
-        Your game on this computer
-        <select value={config.game} onChange={(e) => change({ game: e.currentTarget.value })}>
-          <option value="">Not connected</option>
-          {GAMES.map((g) => <option value={g.id}>{g.name}</option>)}
-        </select>
-      </label>
-      {!game && <p class="muted">Everyone connects their own game, on their own computer. Each computer only reports what happens to its player.</p>}
-      {game && (
-        <>
-          <p class="muted">Reads the game's own log and save on this computer. Only the rule that fired and whether you are connected are shared.</p>
-          <label class="check">
-            <input type="checkbox" checked={config.screen} onChange={(e) => change({ screen: e.currentTarget.checked })} />
-            <span>Also read my HP from the game window (Mac, experimental). Pictures are never saved or sent.</span>
-          </label>
-          <label class="check">
-            <input type="checkbox" checked={config.mates} onChange={(e) => change({ mates: e.currentTarget.checked })} />
-            <span>I host the co-op run: also report my teammate's curses, untouched fights and lost throws</span>
-          </label>
-          <details>
-            <summary>
-              {rules.length} of {ruleset.rules.length} rules fire automatically
-            </summary>
-            <ul class="plain">{rules.map((r) => <li>{r.trigger}</li>)}</ul>
-          </details>
-        </>
+      {connected ? (
+        <button onClick={() => change({ game: '' })}>Disconnect {game.name}</button>
+      ) : (
+        <button class="primary" onClick={() => change({ game: game.id })}>Connect {game.name}</button>
       )}
+      <p class="muted">
+        {connected
+          ? "Reads the game's own log and save on this computer. Only the rule that fired and whether you are connected are shared."
+          : 'Everyone connects their own game, on their own computer. Each computer only reports what happens to its player.'}
+      </p>
+      {connected && desktop?.platform === 'darwin' && needs('screen') && (
+        <label class="check">
+          <input type="checkbox" checked={config.screen} onChange={(e) => change({ screen: e.currentTarget.checked })} />
+          <span>Also read my HP from the game window (experimental). Pictures are never saved or sent.</span>
+        </label>
+      )}
+      {connected && players === 2 && needs('run-host') && (
+        <label class="check">
+          <input type="checkbox" checked={config.mates} onChange={(e) => change({ mates: e.currentTarget.checked })} />
+          <span>I host the co-op run: also report what only my computer can see about my teammate</span>
+        </label>
+      )}
+      <details>
+        <summary>
+          {rules.length} of {ruleset.rules.length} rules are automatic
+        </summary>
+        <ul class="plain">{rules.map((r) => <li>⚡ {r.trigger}</li>)}</ul>
+      </details>
     </section>
   )
 }
