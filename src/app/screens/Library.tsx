@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { integration } from '../../core/integrations'
 import { slug } from '../../core/rulesets'
 import { encodeRuleset } from '../../core/share'
 import type { Ruleset } from '../../core/types'
@@ -70,6 +71,7 @@ export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => 
             <section class="card" key={id}>
               <h2>{r.name}</h2>
               <p class="muted">{r.rules.length} rules{r.author && ` · ${r.author}`}</p>
+              <Kind game={r.game} />
               <div class="row">
                 <button onClick={() => edit({ ruleset: r, id })}>Edit</button>
                 <button onClick={() => setSharing(r)}>Share / publish</button>
@@ -82,6 +84,7 @@ export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => 
             <section class="card" key={r.name}>
               <h2>{r.name}</h2>
               <p class="muted">{r.description}</p>
+              <Kind game={r.game} />
               <div class="row">
                 <button onClick={() => edit({ ruleset: { ...r, name: `${r.name} (mine)` } })}>Copy and edit</button>
                 <button onClick={() => setSharing(r)}>Share</button>
@@ -97,6 +100,12 @@ export function Library({ edit, back }: { edit: (d: Draft) => void; back: () => 
       {sharing && <Share ruleset={sharing} close={() => setSharing(null)} />}
     </div>
   )
+}
+
+/** Automatic rulesets are marked; manual ones need no label. */
+function Kind({ game }: { game?: string }) {
+  if (!game) return null
+  return <p class="kind">⚡ Automatic · {integration(game)?.name ?? 'needs a newer GGOverlay'}</p>
 }
 
 function WithAi({ add, addFiles }: { add: (s: string) => Promise<void>; addFiles: (f: FileList | null) => Promise<void> }) {
@@ -193,6 +202,7 @@ function Source(props: { title: string; url: string; add: (s: string) => Promise
         <div class="row listing">
           <div class="grow">
             <b>{i.name}</b>
+            <Kind game={i.game} />
             <p class="muted">{i.rules} rules{i.author && ` · ${i.author}`} — {i.description}</p>
           </div>
           <button onClick={() => void i.load().then((r) => props.add(JSON.stringify(r)), (e) => setError(e.message))}>Get</button>

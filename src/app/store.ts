@@ -1,5 +1,6 @@
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { newId, sanitizeRuleset } from '../core/rulesets'
+import type { Layouts } from '../overlay/layout'
 import type { Ruleset } from '../core/types'
 import { DEFAULT_RELAYS } from '../net/relay'
 import type { Profile, Snapshot } from '../net/session'
@@ -51,6 +52,8 @@ export function saveToLibrary(ruleset: Ruleset, id?: string): string {
 export const removeFromLibrary = (id: string) => write('library', loadLibrary().filter((s) => s.id !== id))
 
 export interface Settings {
+  /** Per-game overlay arrangements; the fields below are the manual one. */
+  layouts: Layouts
   corner: 'tl' | 'tr' | 'bl' | 'br'
   offsetX: number
   offsetY: number
@@ -73,15 +76,9 @@ export interface Settings {
   /** Camera tile width in pixels, and the strip's opacity in the overlay. */
   camSize: number
   camOpacity: number
-  /** Where the overlay's camera strip sits: 0 to 1 of the free space, from the left and the bottom. */
-  camX: number
-  camY: number
-  /** Announcements: seconds on screen; in the overlay also their size and how far down they sit. */
+  /** Announcements: seconds on screen, and their size in the overlay. */
   popupSeconds: number
   popupScale: number
-  /** 0 to 1 of the free space, from the left and the top. */
-  popupX: number
-  popupY: number
   /** How far the Spotify skip buttons jump. */
   skipSeconds: number
   /** The game rules to start with when this device hosts. */
@@ -92,6 +89,7 @@ export interface Settings {
 }
 const relayOverride = params.get('relays')?.split(',')
 export const defaults: Settings = {
+  layouts: {},
   corner: 'tr',
   offsetX: 16,
   offsetY: 16,
@@ -108,12 +106,8 @@ export const defaults: Settings = {
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
   camSize: 156,
   camOpacity: 1,
-  camX: 0.5,
-  camY: 0.02,
   popupSeconds: 10,
   popupScale: 1,
-  popupX: 0.5,
-  popupY: 0.16,
   skipSeconds: 15,
   game: DEFAULT_OPTIONS,
   relays: DEFAULT_RELAYS,
@@ -129,7 +123,6 @@ export const LIMITS = {
   camOpacity: [0.3, 1, 0.05],
   popupSeconds: [3, 30, 1],
   popupScale: [0.5, 1.6, 0.05],
-  popupY: [0, 1, 0.01],
   skipSeconds: [5, 60, 5],
   soundboard: [0, 1, 0.05],
 } as const
@@ -139,8 +132,8 @@ export const saveHistory = (h: History) => write('history', h)
 
 /** Sizes and positions of everything on the overlay back to how they shipped. */
 export const resetLayout = (s: Settings): Settings => {
-  const { corner, offsetX, offsetY, width, height, scale, camSize, camX, camY, popupScale, popupX, popupY } = defaults
-  return { ...s, corner, offsetX, offsetY, width, height, scale, camSize, camX, camY, popupScale, popupX, popupY }
+  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale } = defaults
+  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale }
 }
 
 /** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */

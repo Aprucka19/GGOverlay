@@ -1,4 +1,4 @@
-import type { Action, GameEvent, GameState, Player, Rule, Ruleset } from './types'
+import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
 import { cleanName, sanitizeRuleset } from './rulesets'
 import { expireRounds, finishDrinking, openRound, removeDrinker, sanitizeOptions } from './rounds'
@@ -6,6 +6,8 @@ import { expireRounds, finishDrinking, openRound, removeDrinker, sanitizeOptions
 export const SIPS_PER_DRINK = 20
 export const COOLDOWN_MS = 10_000
 const LOG_LIMIT = 30
+/** How long a detected moment is remembered, so another machine's report of it is ignored. */
+const SEEN_MS = 5 * 60_000
 
 export function newGame(ruleset: Ruleset, now: number): GameState {
   return { ruleset, players: [], startedAt: now, paceHits: 0, counters: {}, cooldowns: {}, log: [], seq: 0 }
@@ -57,15 +59,22 @@ function catchUp(state: GameState, now: number, label: string, template: string,
   return record(state, now, { kind: 'pace', message, sips })
 }
 
-function fire(state: GameState, rule: Rule, targetId: string | undefined, now: number): GameState {
+function fire(state: GameState, rule: Rule, targetId: string | undefined, now: number, detected?: string): GameState {
   const needsTarget = rule.type === 'one' || rule.type === 'others'
   const target = state.players.find((p) => p.id === targetId)
   if (needsTarget && !target) return state
 
   // Several people tend to report the same moment at once; only count it once.
   const key = `${rule.id}:${needsTarget ? targetId : ''}`
-  if (now - (state.cooldowns[key] ?? -Infinity) < COOLDOWN_MS) return state
-  const cooled = { ...state, cooldowns: { ...state.cooldowns, [key]: now } }
+  const recent = now - (state.cooldowns[key] ?? -Infinity) < COOLDOWN_MS
+  // A detection names its moment, so two potions in a row both count. It still gives way to a
+  // person who reported it just before.
+  const moment = detected && `${key}:${detected}`
+  const seen = Object.fromEntries(Object.entries(state.seen ?? {}).filter(([, at]) => now - at < SEEN_MS))
+  if (moment ? seen[moment] !== undefined || (recent && !seen[key]) : recent) return state
+  if (moment) seen[moment] = seen[key] = now
+  else delete seen[key]
+  const cooled = { ...state, seen, cooldowns: { ...state.cooldowns, [key]: now } }
 
   if (rule.type === 'pace') {
     const counters = { ...cooled.counters, [rule.id]: (cooled.counters[rule.id] ?? 0) + 1 }
@@ -81,7 +90,15 @@ function fire(state: GameState, rule: Rule, targetId: string | undefined, now: n
   // {drink} shows the base amount for group rules; each screen also shows that player's own share.
   const amount = rule.type === 'one' ? sips[target!.id] : rule.sips
   const message = fillMessage(rule.message, target?.name ?? 'Everyone', describeSips(amount))
-  return record(cooled, now, { kind: 'rule', message, sips })
+  return record(cooled, now, { kind: 'rule', message, sips, ...(detected && { auto: true }) })
+}
+
+/** Another device sends this, so keep only what we know, at a sensible size. */
+function cleanLink(link: Link | null): Link | undefined {
+  if (!link || typeof link.game !== 'string' || !link.game) return undefined
+  const state = link.state === 'connected' || link.state === 'problem' ? link.state : 'waiting'
+  const note = typeof link.note === 'string' ? link.note.slice(0, 160) : ''
+  return { game: link.game.slice(0, 24), state, screen: !!link.screen, mates: !!link.mates, ...(note && { note }) }
 }
 
 /** `actorId` is the player who asked for the action. */
@@ -91,7 +108,16 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       return upsertPlayer(state, actorId, action.name, action.modifier)
     case 'trigger': {
       const rule = state.ruleset.rules.find((r) => r.id === action.ruleId)
-      return rule ? fire(state, rule, action.targetId, now) : state
+      const detected = typeof action.key === 'string' ? action.key.slice(0, 80) : undefined
+      // A detection made against other rules (the set was just switched) must not fire a namesake.
+      const stale = detected !== undefined && !(rule?.event && detected.startsWith(`${state.ruleset.game}:`))
+      return rule && !stale ? fire(state, rule, action.targetId, now, detected) : state
+    }
+    case 'link': {
+      const me = state.players.find((p) => p.id === actorId)
+      const link = cleanLink(action.link)
+      if (!me || JSON.stringify(me.link) === JSON.stringify(link)) return state
+      return { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, link } : p)) }
     }
     case 'finish': {
       const me = state.players.find((p) => p.id === actorId)

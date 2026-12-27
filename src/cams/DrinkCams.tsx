@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { act, updateSettings, useApp } from '../app/controller'
-import { clamp, moveBox, placeAt, useGrip } from '../app/grip'
+import { clamp, useGrip } from '../app/grip'
 import { LIMITS } from '../app/store'
 import { useJustChanged } from '../app/useJustChanged'
 import { drinking } from '../core/rounds'
+import { DEFAULT_VIDEOS, dragSpot, type Rect, type Spot } from '../overlay/layout'
+import { usePlaced } from '../overlay/usePlaced'
 import { useDrinkVideo } from './useDrinkVideo'
 import './cams.css'
 
@@ -14,9 +16,18 @@ const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
  * can be dragged and resized. When nobody is drinking, `arranging` (an unlocked overlay) or changing its look
  * in Settings shows a sample in its place.
  */
-export function DrinkCams({ awake = false, arranging = false }: { awake?: boolean; arranging?: boolean }) {
+interface Props {
+  awake?: boolean
+  arranging?: boolean
+  /** Where the overlay's layout puts the strip, and how to save a new place. */
+  spot?: Spot
+  area?: Rect
+  move?: (spot: Spot) => void
+}
+
+export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VIDEOS, area = { x: 0, y: 0, width: innerWidth, height: innerHeight }, move }: Props) {
   const app = useApp()
-  const { camSize, camOpacity, camX, camY } = app.settings
+  const { camSize, camOpacity } = app.settings
   const game = app.view?.snap?.game
   const rounds = game?.rounds ?? []
   const tiles = drinking(rounds)
@@ -24,7 +35,8 @@ export function DrinkCams({ awake = false, arranging = false }: { awake?: boolea
   const [hidden, setHidden] = useState(0)
   const { peers, camera, problem } = useDrinkVideo(tiles.has(app.meId))
   const grip = useGrip()
-  const adjusting = useJustChanged(`${camSize} ${camOpacity} ${camX} ${camY}`)
+  const placed = usePlaced<HTMLElement>(spot, area)
+  const adjusting = useJustChanged(`${camSize} ${camOpacity}`)
 
   if (!game) return null
   const watching = camera ? [...peers.values()].filter((p) => p.connected).length : 0
@@ -36,20 +48,18 @@ export function DrinkCams({ awake = false, arranging = false }: { awake?: boolea
   const sample = !visible && isOverlay && (arranging || adjusting)
   const done = () => act({ type: 'done' })
 
-  const move = grip((handle) =>
-    moveBox(handle.closest('.cams') as HTMLElement, camX, camY, 'bottom', (camX, camY) => updateSettings({ camX, camY })),
-  )
+  const drag = grip((handle) => dragSpot(handle.closest('.cams') as HTMLElement, area, (to) => move?.(to)))
   const resize = grip((handle) => {
     const count = handle.closest('.cams')!.querySelectorAll('li').length || 1
     return (dx) => updateSettings({ camSize: clamp(Math.round(camSize + dx / count), LIMITS.camSize[0], LIMITS.camSize[1]) })
   })
-  const place = isOverlay ? { ...placeAt(camX, camY, 'bottom'), opacity: camOpacity } : {}
+  const place = isOverlay ? { ...placed.style, opacity: camOpacity } : {}
 
   return (
     <>
       {(visible || sample) && (
-        <section class={`cams ${isOverlay ? 'floating' : 'card'}`} style={{ '--tile': `${camSize}px`, ...place }} data-hit aria-label="Drinking now">
-          {awake && <div class="cam-handle" title="Drag to move" {...move} />}
+        <section ref={placed.ref} class={`cams ${isOverlay ? 'floating' : 'card'} ${arranging || sample ? 'sample' : ''}`} style={{ '--tile': `${camSize}px`, ...place }} data-hit aria-label="Drinking now" {...(arranging || sample ? drag : {})}>
+          {awake && <div class="cam-handle" title="Drag to move" {...drag} />}
           <ul>
             {sample && (
               <li class="waiting">

@@ -19,10 +19,21 @@ export const NO_HISTORY: History = { steps: [], last: '', at: 0 }
 
 const undoable = (s: Settings): Partial<Settings> => Object.fromEntries(Object.entries(s).filter(([k]) => !KEPT.includes(k)))
 
+/** Which pieces of which layouts differ, so dragging one and then another are two steps. */
+function movedPieces(before: Settings['layouts'] = {}, after: Settings['layouts']): string {
+  return Object.entries(after)
+    .flatMap(([game, spots]) =>
+      Object.entries(spots)
+        .filter(([piece, at]) => JSON.stringify(at) !== JSON.stringify((before[game] as Record<string, unknown> | undefined)?.[piece]))
+        .map(([piece]) => `${game}.${piece}`),
+    )
+    .join()
+}
+
 export function record(history: History, before: Settings, patch: Partial<Settings>, now: number): History {
   const changed = (Object.keys(patch) as (keyof Settings)[]).filter((k) => !KEPT.includes(k) && patch[k] !== before[k])
   if (!changed.length) return history
-  const last = changed.sort().join()
+  const last = changed.map((k) => (k === 'layouts' ? movedPieces(before.layouts, patch.layouts!) : k)).sort().join()
   if (last === history.last && now - history.at < SAME_STEP_MS) return { ...history, at: now }
   return { steps: [...history.steps, undoable(before)].slice(-MAX_STEPS), last, at: now }
 }

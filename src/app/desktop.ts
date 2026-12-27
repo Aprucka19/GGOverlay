@@ -10,9 +10,10 @@ export interface Desktop {
   platform: string
   setOverlay(visible: boolean): void
   overlayVisible(): Promise<boolean>
+  overlayDisplay(): Promise<{ x: number; y: number; width: number; height: number } | null>
   setInteractive(on: boolean): void
   quit(): void
-  /** Unlock the overlay so its boxes can be dragged and resized. */
+  /** Unlock the overlay in arrange mode, with samples to drag and resize. */
   arrangeOverlay(): void
   currentUpdate(): Promise<Update | null>
   applyUpdate(): void
@@ -24,7 +25,7 @@ export interface Desktop {
   onOverlayShown(cb: (shown: boolean) => void): () => void
   /** The global "I have drunk it" hotkey. Only the main window gets it. */
   onDoneKey(cb: () => void): () => void
-  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover') => void): () => void
+  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover' | 'arrange') => void): () => void
 }
 
 export const desktop: Desktop | undefined = (globalThis as any).ggDesktop

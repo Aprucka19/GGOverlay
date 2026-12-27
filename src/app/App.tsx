@@ -10,6 +10,7 @@ import { Editor, type Draft } from './screens/Editor'
 import { loadProfile, saveProfile } from './store'
 import { Sheet } from './ui'
 import { UpdateBanner } from './UpdateBanner'
+import { AutoDetect } from '../detect/AutoDetect'
 import { DrinkCams } from '../cams/DrinkCams'
 import { onDoneKey } from '../cams/hotkey'
 
@@ -58,6 +59,7 @@ export function App() {
     <main>
       <UpdateBanner />
       {screen}
+      {app.code && <AutoDetect />}
       {app.code && <DrinkCams />}
       {app.view?.ended && (
         <Sheet title="Game over" onClose={() => void leave()}>

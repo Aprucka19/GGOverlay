@@ -3,10 +3,12 @@ import type { Settings } from '../store'
 
 const ACCENTS = ['#ffb020', '#4fc3f7', '#7ee787', '#ff6b9d', '#c792ea', '#ff5d5d']
 
-export function OverlaySettings({ settings: s, change }: { settings: Settings; change: (p: Partial<Settings>) => void }) {
+/** `strip`: this game rests as a top strip, so the corner choices do not apply. */
+export function OverlaySettings({ settings: s, change, strip }: { settings: Settings; change: (p: Partial<Settings>) => void; strip?: boolean }) {
   const mod = desktop?.platform === 'darwin' ? '⌘⇧' : 'Ctrl+Shift+'
   return (
     <div class="settings">
+      {!strip && (
       <label>
         Corner
         <select value={s.corner} onChange={(e) => change({ corner: e.currentTarget.value as Settings['corner'], offsetX: 16, offsetY: 16 })}>
@@ -16,6 +18,7 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
           <option value="br">Bottom right</option>
         </select>
       </label>
+      )}
       <label>
         Size {Math.round(s.scale * 100)}%
         <input type="range" min="0.6" max="1.8" step="0.05" value={s.scale} onInput={(e) => change({ scale: Number(e.currentTarget.value) })} />
@@ -34,9 +37,11 @@ export function OverlaySettings({ settings: s, change }: { settings: Settings; c
           <button key={c} aria-label={`Accent ${c}`} aria-pressed={s.accent === c} style={{ background: c }} onClick={() => change({ accent: c })} />
         ))}
       </div>
+      {!strip && (
       <label class="check">
         <input type="checkbox" checked={s.compact} onChange={(e) => change({ compact: e.currentTarget.checked })} /> Scores only when locked
       </label>
+      )}
       <label class="check">
         <input type="checkbox" checked={s.wiggle} onChange={(e) => change({ wiggle: e.currentTarget.checked })} /> Wiggle the mouse over the overlay to use it
       </label>

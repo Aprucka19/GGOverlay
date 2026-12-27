@@ -8,6 +8,7 @@ export interface Listing {
   author: string
   description: string
   rules: number
+  game?: string
   load(): Promise<Ruleset>
 }
 
@@ -51,6 +52,7 @@ export async function listSource(indexUrl: string): Promise<Listing[]> {
     author: String(entry.author ?? ''),
     description: String(entry.description ?? ''),
     rules: Number(entry.rules) || 0,
+    game: typeof entry.game === 'string' ? entry.game : undefined,
     load: async () => sanitizeRuleset(await fetchJson(new URL(String(entry.file), indexUrl).href)),
   }))
 }

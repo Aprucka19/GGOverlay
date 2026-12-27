@@ -145,3 +145,68 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
 
   await Promise.all([app.waitForEvent('close'), main.getByRole('button', { name: 'Quit GGOverlay' }).click()])
 })
+
+test('Slay the Spire gets a wide strip up top that opens out, and pieces can be arranged', async () => {
+  const app = await _electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`], env: { ...process.env, GG_ALLOW_MULTIPLE: '1' } })
+  const main = await app.firstWindow()
+  await main.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] })))
+  await main.reload()
+  await main.getByLabel('Your name').fill('Ivy')
+  await main.getByLabel('Ruleset').selectOption({ label: '⚡ Slay the Spire 2 (11 rules)' })
+  await main.getByRole('button', { name: 'Host game' }).click()
+  const opened = app.waitForEvent('window')
+  await main.getByRole('button', { name: /Overlay off/ }).click()
+  const overlay = await opened
+  const strip = overlay.locator('.panel.strip')
+  await expect(strip).toContainText('Ivy')
+  const rest = (await strip.boundingBox())!
+  expect(rest.width).toBeGreaterThan(rest.height * 6)
+  expect(rest.y).toBeLessThan(60)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/strip.png` })
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
+  })
+  await expect(overlay.getByRole('button', { name: /Finish drink/ })).toBeVisible()
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/opened.png` })
+  await overlay.getByRole('button', { name: /Uses a potion/ }).click()
+  await overlay.locator('.player').click()
+  await expect(overlay.locator('.splash strong')).toBeVisible()
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
+
+  await overlay.getByRole('button', { name: /Settings & connections/ }).click()
+  const dialog = overlay.getByRole('dialog', { name: 'GGOverlay settings' })
+  await dialog.getByRole('button', { name: '⚙️ Settings' }).click()
+  await dialog.getByRole('button', { name: /Arrange on screen/ }).click()
+  const videos = overlay.locator('.cams')
+  const before = (await videos.boundingBox())!
+  await overlay.mouse.move(before.x + 30, before.y + 30)
+  await overlay.mouse.down()
+  await overlay.mouse.move(before.x - 120, before.y + 130, { steps: 5 })
+  await overlay.mouse.up()
+  const after = (await videos.boundingBox())!
+  expect(Math.round(after.x - before.x)).toBeCloseTo(-150, -1)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/arrange.png` })
+  const saved = await overlay.evaluate(() => JSON.parse(localStorage.getItem('gg.me.settings')!).layouts.sts2.videos)
+  expect(saved.x).toBeLessThan(0.5)
+
+  // The strip itself moves and widens the same way, and the toolbar takes the last change back.
+  const drag = async (selector: string, dx: number, dy: number) => {
+    const b = (await overlay.locator(selector).boundingBox())!
+    await overlay.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await overlay.mouse.down()
+    await overlay.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 5 })
+    await overlay.mouse.up()
+  }
+  const was = (await strip.boundingBox())!
+  await drag('.panel.strip .handle', -100, 40)
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.x - was.x)).toBe(-100)
+  await drag('.panel.strip .resize', 30, 0)
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.width - was.width)).toBe(60)
+  const toolbar = overlay.getByRole('toolbar')
+  await toolbar.getByRole('button', { name: /Undo/ }).click()
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.width - was.width)).toBe(0)
+  await toolbar.getByRole('button', { name: 'Done' }).click()
+  await expect(toolbar).toHaveCount(0)
+  await app.close()
+})

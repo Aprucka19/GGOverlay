@@ -9,6 +9,8 @@ export interface Rule {
   /** Announcement shown when fired. {player} and {drink} are filled in. */
   message: string
   sips: number
+  /** In an automatic ruleset, the game event that fires this rule. Absent: reported by hand. */
+  event?: string
 }
 
 import type { GameOptions, Round } from './rounds'
@@ -19,9 +21,23 @@ export interface Ruleset {
   name: string
   author: string
   description: string
+  /** The game this ruleset is wired to (see integrations.ts). Absent: a manual ruleset. */
+  game?: string
   /** Every `minutes`, anyone behind `sips` x (times elapsed) catches up. */
   pace: { minutes: number; sips: number } | null
   rules: Rule[]
+}
+
+/** How a player's computer is hooked up to their game, so the table can see who is set up. */
+export interface Link {
+  game: string
+  /** waiting: set up, but the game is not running. */
+  state: 'waiting' | 'connected' | 'problem'
+  /** HP is also read from the game window. */
+  screen: boolean
+  /** Also reports the teammate's events. */
+  mates: boolean
+  note?: string
 }
 
 export interface Player {
@@ -33,6 +49,8 @@ export interface Player {
   /** Pace counters at the moment of joining, so latecomers are not made to catch up. */
   joinedPaceHits: number
   joinedCounters: Record<string, number>
+  /** Absent until they connect a game. */
+  link?: Link
 }
 
 export interface GameEvent {
@@ -43,6 +61,8 @@ export interface GameEvent {
   sips: Record<string, number>
   kind: 'rule' | 'finish' | 'pace' | 'info'
   undone?: boolean
+  /** Fired by a detector rather than reported by a person. */
+  auto?: boolean
 }
 
 export interface GameState {
@@ -52,6 +72,8 @@ export interface GameState {
   paceHits: number
   counters: Record<string, number>
   cooldowns: Record<string, number>
+  /** Detections already counted, by rule, target and place; missing before auto-detect. */
+  seen?: Record<string, number>
   /** Drinks still being drunk; missing from hosts before 2.2. */
   rounds?: Round[]
   options?: GameOptions
@@ -61,7 +83,9 @@ export interface GameState {
 
 export type Action =
   | { type: 'profile'; name: string; modifier: number }
-  | { type: 'trigger'; ruleId: string; targetId?: string }
+  /** `key` marks a detection, naming the moment so several machines can report it. */
+  | { type: 'trigger'; ruleId: string; targetId?: string; key?: string }
+  | { type: 'link'; link: Link | null }
   | { type: 'finish' }
   /** The sender has drunk what they owed. */
   | { type: 'done' }

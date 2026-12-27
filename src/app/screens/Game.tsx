@@ -12,6 +12,7 @@ import { loadLibrary, loadProfile, saveToLibrary } from '../store'
 import { CopyButton, Qr, Sheet } from '../ui'
 import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
+import { ConnectionsStrip } from '../../detect/Connections'
 import { Modifier } from './Modifier'
 import { SettingsScreen } from '../../settings/SettingsScreen'
 import { Soundboard } from './Soundboard'
@@ -107,6 +108,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
       {snap ? (
         <>
           <h2 class="set-name">{snap.game.ruleset.name}</h2>
+          <ConnectionsStrip app={app} />
           <Board app={app} />
           <div class="row actions">
             <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>

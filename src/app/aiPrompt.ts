@@ -1,3 +1,5 @@
+import { INTEGRATIONS } from '../core/integrations'
+
 /** Pasted into any chatbot. Keep it in step with the ruleset format in core/rulesets.ts. */
 export const AI_PROMPT = `Help me design a ruleset for GGOverlay, a drinking game we play alongside a video game while on voice chat. Whenever something happens in the game, someone taps the matching rule and the app says who drinks.
 
@@ -31,4 +33,10 @@ Format rules:
 - "sips" is a whole number from 1 to 200.
 - "name" is at most 60 characters, "description" at most 240.
 - "pace" is null, or { "minutes": 30, "sips": 20 } to make anyone behind catch up every 30 minutes. Only add it if I ask.
-- At most 60 rules. Valid JSON only: straight double quotes, no comments, no trailing commas.`
+- At most 60 rules. Valid JSON only: straight double quotes, no comments, no trailing commas.
+
+Automatic rulesets (only for the games listed here; for any other game leave these fields out):
+add "game" next to "name", and "event" to each rule the app should fire by itself. A rule without "event" is tapped by hand. "pace" rules never have one.
+${INTEGRATIONS.map(
+  (g) => `- "game": "${g.id}" is ${g.name}. Events: ${g.events.map((e) => `"${e.id}" (${e.label}${e.table ? '; "type" must be "all"' : ''})`).join(', ')}.`,
+).join('\n')}`

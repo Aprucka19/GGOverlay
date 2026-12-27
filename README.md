@@ -31,12 +31,14 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
 
 **Wiggle the mouse over the panel** to wake it: click a rule then a player (or the player first), or undo a recent call. Every call is announced on everyone's screen.
 Only the panel and popups catch clicks, so everything else still reaches the game, and it goes back to
-sleep when you move away. Games that lock the cursor need the keys.
+sleep when you move away. Awake, drag the panel or the drink cameras to move them, drag a corner to
+resize, or press **✥ Arrange** to place everything, with undo and reset. Games that lock the cursor
+need the keys.
 
 | Keys | What it does |
 | --- | --- |
 | `Ctrl+Shift+K` | Quick rules: a number for the rule, then the player (or Shift+number to pick the player first) |
-| `Ctrl+Shift+G` | Unlock to click, and drag the panel by its header |
+| `Ctrl+Shift+G` | Unlock to click |
 | `Ctrl+Shift+H` | Hide or show |
 | `Ctrl+Shift+D` | Done drinking |
 
@@ -60,6 +62,10 @@ by default. On a Mac, 🎵 on an awake overlay controls your Spotify app. Detail
 [docs/spotify-and-video.md](docs/spotify-and-video.md).
 
 ## Rulesets
+
+Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡, for games the app can
+watch; currently Slay the Spire 2). You can make and adjust either kind. Support for another game
+comes with a new release. See [automatic triggering](docs/auto-triggers.md).
 
 - **Make** one in the app (Rulesets → New).
 - **Make with AI:** Rulesets → Make with AI gives you a prompt for any chatbot. Design the rules together,

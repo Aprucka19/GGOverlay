@@ -28,6 +28,8 @@ export function useGrip() {
   useEffect(() => end, [])
   return (begin: (handle: HTMLElement) => (dx: number, dy: number) => void) => ({
     onPointerDown(e: PointerEvent) {
+      // A whole box can be a handle; the buttons on it stay buttons.
+      if ((e.target as HTMLElement).closest('button')) return
       // No text selection or drag-and-drop: macOS switches desktops when one nears the screen edge.
       e.preventDefault()
       e.stopPropagation()
@@ -43,19 +45,4 @@ export function useGrip() {
     onPointerCancel: end,
     onLostPointerCapture: end,
   })
-}
-
-/** Places a box by the share of the free space to its left and above, so it cannot leave the screen. */
-export const placeAt = (x: number, y: number, from: 'top' | 'bottom') => ({
-  left: `${x * 100}%`,
-  [from]: `${y * 100}%`,
-  translate: `${-x * 100}% ${(from === 'top' ? -y : y) * 100}%`,
-})
-
-/** A drag that moves a box placed with `placeAt`. */
-export function moveBox(box: HTMLElement, x: number, y: number, from: 'top' | 'bottom', save: (x: number, y: number) => void) {
-  const size = box.getBoundingClientRect()
-  const freeX = Math.max(1, innerWidth - size.width)
-  const freeY = Math.max(1, innerHeight - size.height)
-  return (dx: number, dy: number) => save(clamp(x + dx / freeX, 0, 1), clamp(y + (from === 'top' ? dy : -dy) / freeY, 0, 1))
 }

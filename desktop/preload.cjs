@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   platform: process.platform,
   setOverlay: (visible) => ipcRenderer.send('overlay:set', !!visible),
   overlayVisible: () => ipcRenderer.invoke('overlay:visible'),
+  overlayDisplay: () => ipcRenderer.invoke('overlay:display'),
   setInteractive: (on) => ipcRenderer.send('overlay:interactive', !!on),
   setHitAreas: (areas) => ipcRenderer.send('overlay:hit', areas),
   quit: () => ipcRenderer.send('app:quit'),
@@ -37,6 +38,17 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   },
 })
 
+const listen = (channel) => (callback) => {
+  const listener = (_event, value) => callback(value)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+contextBridge.exposeInMainWorld('ggDetect', {
+  set: (config) => ipcRenderer.send('detect:set', config),
+  onEvent: listen('detect:event'),
+  onStatus: listen('detect:status'),
+  onRunning: listen('detect:running'),
+})
 if (process.platform === 'darwin')
   contextBridge.exposeInMainWorld('ggSpotify', {
     read: () => ipcRenderer.invoke('spotify:read'),

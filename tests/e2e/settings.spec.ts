@@ -59,7 +59,7 @@ test('settings on a phone: saved, shared rules from the host only, and resettabl
   await expect(host.getByLabel('Wait for Done')).toHaveValue('300')
 })
 
-test('an unlocked overlay lets the cameras be dragged and resized', async () => {
+test('arrange mode lets the cameras be dragged and resized', async () => {
   const app = await _electron.launch({
     args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`],
     env: { ...process.env, GG_ALLOW_MULTIPLE: '1' },
@@ -73,6 +73,8 @@ test('an unlocked overlay lets the cameras be dragged and resized', async () => 
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
   })
+  await expect(overlay.locator('.cams')).toHaveCount(0)
+  await overlay.getByRole('button', { name: /Arrange/ }).click()
   const strip = overlay.locator('.cams')
   const video = overlay.locator('.cams .nocam')
   await expect(strip).toContainText('Cameras appear here')
@@ -94,7 +96,7 @@ test('an unlocked overlay lets the cameras be dragged and resized', async () => 
   await drag('.cam-handle', -4000, -4000)
   await expect.poll(async () => Math.round((await strip.boundingBox())!.x)).toBe(0)
   await expect.poll(async () => Math.round((await strip.boundingBox())!.y)).toBe(0)
-  await drag('.cam-handle', 500, 500)
+  await drag('.cam-handle', 500, 300)
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/arrange.png` })
   // The main window holds the saved values.
   await main.getByRole('button', { name: 'Settings' }).click()

@@ -90,7 +90,7 @@ use Discord's game overlay video tiles. It shows everyone all the time rather th
 
 **⚙️ Settings → Drink cameras**: `Off` (default), `Watch others`, or `Watch, and show my
 camera while I drink`. When someone owes a drink, a strip of tiles appears for everyone; in the
-overlay it starts bottom centre. Press **Done** on your tile, or `Ctrl+Shift+D` (`⌘⇧D`) in a game.
+overlay it starts low in the middle (games with their own layout place it elsewhere). Press **Done** on your tile, or `Ctrl+Shift+D` (`⌘⇧D`) in a game.
 In a game you can also wiggle the mouse over the strip and click.
 
 ### Pending drinks and "Done"
@@ -155,23 +155,29 @@ small software encodes and three decodes during a round. Measure on the slowest 
 
 ## 4. Settings
 
-One screen, ⚙️, on phones and desktop. Each setting has one home.
+One settings screen, ⚙️, on phones and desktop; the overlay shows the same one. Each setting has one home.
 
 | Section | Settings | Saved |
 | --- | --- | --- |
-| Drink cameras | off / watch / share, video size, overlay opacity, position | on your device |
-| Popups | seconds on screen; overlay size and height | on your device |
+| Drink cameras | off / watch / share, video size, overlay opacity | on your device |
+| Popups | seconds on screen, overlay size | on your device |
 | Sound | chime, soundboard volume | on your device |
 | Overlay panel (desktop) | corner, scale, opacity, accent, compact, wiggle | on your device |
+| Positions and panel size | set by dragging, kept apart for each game | on your device |
 | Spotify (Mac) | how far the skip buttons jump | on your device |
 | This game | drink check on or off, how long to wait for Done | in the game, set by the host |
 
 Game rules live in the game so every screen agrees; the host's last choice is also used for the next
-game they host. **Reset looks and timing** leaves the camera choice, game rules and connections alone.
+game they host.
 
-In game, `Ctrl+Shift+G` unlocks the overlay: drag the camera strip, and drag its corner to resize
-(a sample stands in when nobody is drinking). Changing a size or position in Settings previews it in
-the overlay for a few seconds.
+**Placing things takes only the mouse.** Wiggle over the overlay, then drag or resize what you see.
+**✥ Arrange** (on the awake overlay, or in Settings) puts samples of the cameras and popups on screen,
+outlines the parts of a known game to keep clear, and has Undo, Reset and Done. Hotkeys are only a
+backup for games that lock the cursor.
+
+**Advanced** has undo, reset for this game's layout, reset for every size and position, and reset for
+looks and timing. Undo takes back a reset too. None of them touch the camera choice, the game's rules
+or connections.
 
 ## 5. How it fits together
 
@@ -187,6 +193,9 @@ the overlay for a few seconds.
 
 - **One owner per fact.** Who is drinking and the game rules: the host, in `GameState`. How things
   look on your screen: `Settings` in `store.ts`, with slider ranges in `LIMITS`.
+- **One owner for positions.** `src/overlay/layout.ts` decides where the panel, cameras and popups
+  sit for each game; the pieces only report where they were dragged to. See
+  [auto-triggers.md](auto-triggers.md#where-things-sit-per-game).
 - **Video never touches the game state.** It reads who is in a round and nothing flows back; Done is
   an ordinary action like any other.
 - **Spotify is independent** of the game: `src/spotify` and `desktop/spotify.cjs`, behind a small

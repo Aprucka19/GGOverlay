@@ -2,9 +2,11 @@ import { useEffect, useState } from 'preact/hooks'
 import { setGameOptions, undoSettings, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
 import { OverlaySettings } from '../app/screens/OverlaySettings'
-import { LIMITS, resetLayout, resetSettings, type Settings } from '../app/store'
+import { defaults, LIMITS, resetLayout, resetSettings, type Settings } from '../app/store'
 import { chooseCameras } from '../cams/camera'
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
+import { integration } from '../core/integrations'
+import { designFor, moved, placement, reset } from '../overlay/layout'
 import { spotify } from '../spotify/api'
 import './settings.css'
 
@@ -21,9 +23,19 @@ const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 const percent = (v: number) => `${Math.round(v * 100)}%`
 
 /** Every setting in one place. Personal ones are saved on this device; game rules belong to the host. */
-export function SettingsScreen() {
+export function SettingsScreen({ arrange }: { arrange?: () => void }) {
   const app = useApp()
   const s = app.settings
+  // Each game keeps its own overlay layout; the panel controls below edit the one in use.
+  const ruleGame = app.view?.snap?.game.ruleset.game
+  const view = { width: innerWidth, height: innerHeight }
+  const shown = { ...s, ...placement(s, ruleGame, { x: 0, y: 0, ...view }, view) }
+  const layoutName = designFor(ruleGame) ? integration(ruleGame)!.name : 'manual rulesets'
+  const changeOverlay = (patch: Partial<Settings>) => {
+    const { corner, offsetX, offsetY, width, height, compact, ...rest } = patch
+    const panel = Object.fromEntries(Object.entries({ corner, offsetX, offsetY, width, height, compact }).filter(([, v]) => v !== undefined))
+    updateSettings({ ...rest, ...(Object.keys(panel).length && moved(s.layouts, ruleGame, panel)) })
+  }
   const [problem, setProblem] = useState('')
   const [overlayUp, setOverlayUp] = useState(false)
   useEffect(() => {
@@ -47,10 +59,14 @@ export function SettingsScreen() {
 
   return (
     <div class="settings-screen">
-      {desktop && !isOverlay && (
+      {desktop && (
         <>
-          <button disabled={!overlayUp} onClick={() => desktop!.arrangeOverlay()}>✥ Arrange the overlay</button>
-          <p class="muted">{overlayUp ? 'Unlocks it so you can drag and resize the panel, cameras and popups.' : 'Turn the overlay on to arrange it.'}</p>
+          <button class="primary" disabled={!arrange && !overlayUp} onClick={arrange ?? (() => desktop!.arrangeOverlay())}>
+            ✥ Arrange on screen
+          </button>
+          <p class="muted">
+            {arrange || overlayUp ? 'Drag and resize the panel, cameras and popups.' : 'Turn the overlay on to arrange it.'} Layout for <b>{layoutName}</b>; each game keeps its own.
+          </p>
         </>
       )}
       <section>
@@ -78,7 +94,6 @@ export function SettingsScreen() {
         {desktop && (
           <>
             {slider('Overlay popup size', 'popupScale', percent)}
-            {slider('Overlay popup height, top to bottom', 'popupY', percent)}
           </>
         )}
       </section>
@@ -94,7 +109,7 @@ export function SettingsScreen() {
       {desktop && (
         <section>
           <h3>Overlay panel</h3>
-          <OverlaySettings settings={s} change={updateSettings} />
+          <OverlaySettings settings={shown} strip={!!shown.bar} change={changeOverlay} />
         </section>
       )}
 
@@ -123,7 +138,8 @@ export function SettingsScreen() {
       <details>
         <summary>Advanced</summary>
         <button disabled={!app.canUndo} onClick={undoSettings}>↶ Undo last settings change</button>
-        <button onClick={() => updateSettings(resetLayout(s))}>Reset sizes and positions</button>
+        <button onClick={() => updateSettings(reset(s.layouts, ruleGame, defaults))}>Reset this game's layout</button>
+        <button onClick={() => updateSettings(resetLayout(s))}>Reset all sizes and positions</button>
         <button onClick={() => updateSettings(resetSettings(s))}>Reset all looks and timing</button>
         <p class="muted">Undo also takes back a reset. None of these touch your camera choice, the game's rules or connections.</p>
       </details>
