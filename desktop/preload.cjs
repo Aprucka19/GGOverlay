@@ -25,3 +25,14 @@ contextBridge.exposeInMainWorld('ggDesktop', {
     return () => ipcRenderer.removeListener('overlay:command', listener)
   },
 })
+
+const listen = (channel) => (callback) => {
+  const listener = (_event, value) => callback(value)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+contextBridge.exposeInMainWorld('ggDetect', {
+  set: (config) => ipcRenderer.send('detect:set', config),
+  onEvent: listen('detect:event'),
+  onStatus: listen('detect:status'),
+})

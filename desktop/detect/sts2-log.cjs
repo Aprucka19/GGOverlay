@@ -1,0 +1,135 @@
+/**
+ * Turns Slay the Spire 2's godot.log into events, one line at a time. Pure: no files, no timers.
+ *
+ * Lines look like "[INFO] Player 7656... using potion WEAK_POTION (...)". The game flushes the
+ * log on every line, so it can be followed live. Player ids are only used to tell "me" from
+ * "mate" and never leave this module's callers as anything else.
+ *
+ * Returns a list of `{ type, player?, at, n? }`. Types that a rule can be bound to:
+ *   death, potion, rest-heal, outvoted   (player = game player id)
+ *   elite-down, boss-down, run-end       (no player: the whole table)
+ * Signals for the source that owns the other inputs (save file, screen):
+ *   combat-start, combat-won, enemy-turn, player-turn, relic-contest, run-start
+ */
+
+const PICK = /Executing action: NetPickRelicAction for player (\d+) index (-?\d+)/
+const PICKED = /picked relic at index (-?\d+): (RELIC\.[A-Z0-9_]+)/
+const VOTE = /Player vote changed for (\d+): .*->(?:MapVote \(gen: (\d+) coord: \((\d+), (\d+)\)\)|null)/
+const MOVE = /Executing action: MoveToMapCoordAction \d+ MapCoord \((\d+), (\d+)\)/
+const LOCATION = /Run location changed to act (\d+) coord \((\d+), (\d+)\)/
+const LOCAL = /(?:Our player id: |user:\/\/steam\/)(\d{6,})/
+const POTION = /\[INFO\] Player (\d+) using potion ([A-Z0-9_]+)/
+const REST = /Rest site option index \d+ chosen for player (\d+) with success True\. Option: HEAL\b/
+const DIED = /\[INFO\] Player (\d+) died, doing death handling/
+const ENCOUNTER = /Creating NCombatRoom with mode=ActiveCombat encounter=([A-Z0-9_]+?)\.?$/
+// The last to fall gets no "died" line: losing the encounter is the only sign.
+const LOST = /has lost to encounter ENCOUNTER\./
+const WON = /has won against encounter ENCOUNTER\.([A-Z0-9_]+?)\.(?: |$)/
+
+function createParser() {
+  let localId = null
+  let at = '0.0.0'
+  let encounter = ''
+  let votes = new Map()
+  let picks = new Map() // player -> index, for the current chest
+  let relics = new Map() // index -> relic id
+  let contested = new Set()
+  const counts = new Map()
+  const count = (key) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+    return counts.get(key)
+  }
+
+  function push(line) {
+    let m
+    if ((m = LOCAL.exec(line))) localId = m[1]
+
+    if ((m = LOCATION.exec(line))) {
+      const next = `${m[1]}.${m[2]}.${m[3]}`
+      if (next !== at) {
+        at = next
+        picks = new Map()
+        relics = new Map()
+        contested = new Set()
+      }
+      return []
+    }
+    if (line.includes('Embarking on a ')) {
+      counts.clear()
+      at = '0.0.0'
+      return [{ type: 'run-start', at }]
+    }
+    if ((m = POTION.exec(line))) return [{ type: 'potion', player: m[1], at, n: count(`potion:${at}:${m[1]}`) }]
+    if ((m = REST.exec(line))) return count(`rest:${at}:${m[1]}`) === 1 ? [{ type: 'rest-heal', player: m[1], at }] : []
+    // Logged again for pets and revives, so once per player per room.
+    if ((m = DIED.exec(line))) return died(m[1])
+    if (LOST.test(line)) return died(localId ?? '1')
+
+    if ((m = VOTE.exec(line))) {
+      const [, player, gen, col, row] = m
+      if (gen === undefined) votes.delete(player)
+      else votes.set(player, { gen, coord: `${col},${row}` })
+      return []
+    }
+    if ((m = MOVE.exec(line))) {
+      const chosen = `${m[1]},${m[2]}`
+      const cast = [...votes]
+      votes = new Map()
+      if (new Set(cast.map(([, v]) => v.coord)).size < 2) return []
+      const to = `${at.split('.')[0]}.${m[1]}.${m[2]}`
+      return cast.filter(([, v]) => v.coord !== chosen).map(([player]) => ({ type: 'outvoted', player, at: to }))
+    }
+
+    if ((m = PICK.exec(line))) {
+      if (+m[2] >= 0) picks.set(m[1], +m[2])
+      return contest()
+    }
+    if ((m = PICKED.exec(line))) {
+      relics.set(+m[1], m[2])
+      return contest()
+    }
+
+    if ((m = ENCOUNTER.exec(line))) {
+      encounter = m[1]
+      return [{ type: 'combat-start', at }]
+    }
+    if ((m = WON.exec(line))) {
+      const won = m[1] || encounter
+      if (count(`won:${at}:${won}`) > 1) return []
+      const events = [{ type: 'combat-won', at }]
+      if (won.endsWith('_ELITE')) events.push({ type: 'elite-down', at })
+      if (won.endsWith('_BOSS')) events.push({ type: 'boss-down', at })
+      return events
+    }
+    if (line.includes('After enemy turn start action')) return [{ type: 'enemy-turn', at }]
+    if (line.includes('After player turn start action')) return [{ type: 'player-turn', at }]
+    if (line.includes('Saved run history:')) return [{ type: 'run-end', at }]
+    return []
+  }
+
+  function died(player) {
+    return count(`death:${at}:${player}`) === 1 ? [{ type: 'death', player, at }] : []
+  }
+
+  /** Two players on the same chest slot means rock-paper-scissors. Reported once per slot. */
+  function contest() {
+    for (const [index, relic] of relics) {
+      const players = [...picks].filter(([, i]) => i === index).map(([p]) => p)
+      if (players.length < 2 || contested.has(index)) continue
+      contested.add(index)
+      return [{ type: 'relic-contest', relic, players, at }]
+    }
+    return []
+  }
+
+  return {
+    push,
+    /** Single-player runs call the only player "1". */
+    isMe: (player) => player === localId || player === '1',
+    get localId() {
+      return localId
+    },
+  }
+}
+
+module.exports = { createParser }

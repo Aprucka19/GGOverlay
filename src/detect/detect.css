@@ -1,0 +1,5 @@
+.auto-detect { max-width: 900px; margin: 0 auto; padding: 8px 16px 16px; }
+.auto-detect summary { cursor: pointer; }
+.auto-detect[open] summary { margin-bottom: 8px; }
+.auto-detect .check { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; text-align: left; }
+.auto-detect .check input { width: auto; flex: none; margin-top: 4px; }

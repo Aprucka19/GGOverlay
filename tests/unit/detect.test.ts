@@ -1,0 +1,218 @@
+import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { apply, newGame, upsertPlayer } from '../../src/core/engine'
+import { sanitizeRuleset } from '../../src/core/rulesets'
+import type { GameState } from '../../src/core/types'
+import { toAction } from '../../src/detect/autofire'
+import { GAMES, ruleFor } from '../../src/detect/games'
+
+const require = createRequire(import.meta.url)
+const { createParser } = require('../../desktop/detect/sts2-log.cjs')
+const { readSave, newCurses, flawless, contestLosers } = require('../../desktop/detect/sts2-save.cjs')
+const { createHitWatcher, parseHp } = require('../../desktop/detect/hp.cjs')
+const { tail } = require('../../desktop/detect/tail.cjs')
+const { createSts2Source } = require('../../desktop/detect/sts2.cjs')
+
+const ME = '76561190000000001'
+const MATE = '76561190000000002'
+
+// Line shapes copied from a real v0.111.1 co-op log, with made-up ids.
+const HELLO = `[INFO] [SteamHost] Initializing Steam host. Our player id: ${ME}`
+const move = (col: number, row: number) => `[DEBUG] [ActionExecutor] Executing action: MoveToMapCoordAction ${ME} MapCoord (${col}, ${row})`
+const arrive = (col: number, row: number) =>
+  `[DEBUG] [RunLocationTargetedMessageBuffer] Run location changed to act 0 coord (${col}, ${row}) room 0 (previously at: act 0 coord (0, 0) room 0), checking`
+const vote = (who: string, col: number, row: number) => `[INFO] Player vote changed for ${who}: ->MapVote (gen: 1 coord: (${col}, ${row}))`
+const potion = (who: string) => `[INFO] Player ${who} using potion WEAK_POTION (targeting Brute Raider (index 4))`
+const rest = (who: string, option: string) =>
+  `[DEBUG] [RestSiteSynchronizer] Rest site option index 0 chosen for player ${who} with success True. Option: ${option}`
+const died = (who: string) => `[INFO] Player ${who} died, doing death handling`
+const combat = (name: string) => `[INFO] Creating NCombatRoom with mode=ActiveCombat encounter=${name}.`
+const won = (name: string) => `[INFO] CHARACTER.SILENT has won against encounter ENCOUNTER.${name}. That's 6 wins`
+const pick = (who: string, i: number) => `[DEBUG] [ActionExecutor] Executing action: NetPickRelicAction for player ${who} index ${i}`
+const picked = (i: number, relic: string) =>
+  `[DEBUG] [TreasureRoomRelicSynchronizer] Player MegaCrit.Sts2.Core.Entities.Players.Player picked relic at index ${i}: ${relic} (123)`
+const ENEMY = '[DEBUG] [ChecksumTracker] Generating checksum for context: After enemy turn start action:  id: 1'
+const PLAYER = '[DEBUG] [ChecksumTracker] Generating checksum for context: After player turn start action:  id: 2'
+
+const run = (lines: string[]) => {
+  const parser = createParser()
+  return lines.flatMap((l) => parser.push(l))
+}
+
+describe('Slay the Spire 2 log', () => {
+  it('counts each potion, campfire heals only, and one death per room', () => {
+    const events = run([HELLO, arrive(1, 1), potion(ME), potion(ME), rest(ME, 'SMITH'), rest(MATE, 'HEAL'), died(MATE), died(MATE)])
+    expect(events).toEqual([
+      { type: 'potion', player: ME, at: '0.1.1', n: 1 },
+      { type: 'potion', player: ME, at: '0.1.1', n: 2 },
+      { type: 'rest-heal', player: MATE, at: '0.1.1' },
+      { type: 'death', player: MATE, at: '0.1.1' },
+    ])
+  })
+
+  it('counts the last death of a lost run, which has no line of its own', () => {
+    const lost = '[INFO] CHARACTER.SILENT has lost to encounter ENCOUNTER.PHROG_PARASITE_ELITE. That\'s 2 losses'
+    expect(run([HELLO, arrive(1, 1), lost])).toEqual([{ type: 'death', player: ME, at: '0.1.1' }])
+    expect(run([HELLO, arrive(1, 1), died(ME), lost])).toHaveLength(1)
+  })
+
+  it('finds who was outvoted, using the last vote each made', () => {
+    expect(run([vote(ME, 5, 1), vote(ME, 4, 1), vote(MATE, 4, 1), move(4, 1)])).toEqual([])
+    expect(run([vote(ME, 5, 2), vote(MATE, 4, 2), move(4, 2)])).toEqual([{ type: 'outvoted', player: ME, at: '0.4.2' }])
+  })
+
+  it('tells elite and boss wins apart from ordinary ones', () => {
+    const types = (name: string) => run([combat(name), won(name)]).map((e: any) => e.type)
+    expect(types('NIBBITS_WEAK')).toEqual(['combat-start', 'combat-won'])
+    expect(types('SKULKING_COLONY_ELITE')).toEqual(['combat-start', 'combat-won', 'elite-down'])
+    expect(types('WATERFALL_GIANT_BOSS')).toEqual(['combat-start', 'combat-won', 'boss-down'])
+  })
+
+  it('spots two players wanting the same relic, once', () => {
+    const lines = [arrive(4, 8), pick(ME, 0), picked(0, 'RELIC.LANTERN'), pick(MATE, 0), picked(0, 'RELIC.LANTERN')]
+    expect(run(lines)).toEqual([{ type: 'relic-contest', relic: 'RELIC.LANTERN', players: [ME, MATE], at: '0.4.8' }])
+    expect(run([pick(ME, 0), picked(0, 'RELIC.A'), pick(MATE, 1), picked(1, 'RELIC.B')])).toEqual([])
+  })
+})
+
+const save = (mine: object, theirs: object = {}, start = 1) => {
+  const player = (id: string, { deck = [] as string[], relics = [] as string[] }) =>
+    `{"net_id":${id},"deck":[${deck.map((c) => `{"id":"${c}"}`)}],"relics":[${relics.map((r) => `{"id":"${r}"}`)}]}`
+  const stats = (id: string, p: any) => `{"player_id":${id},"damage_taken":${p.damage ?? 3}}`
+  return `{"start_time":${start},"players":[${player(ME, mine)},${player(MATE, theirs)}],
+    "map_point_history":[[{"player_stats":[${stats(ME, mine)},${stats(MATE, theirs)}]}]]}`
+}
+
+describe('Slay the Spire 2 save', () => {
+  it('keeps Steam ids exact', () => expect(readSave(save({})).players[0].id).toBe(ME))
+
+  it('reports only curses added since the last look, ignoring the one every run starts with', () => {
+    const before = readSave(save({ deck: ['CARD.ASCENDERS_BANE', 'CARD.INJURY'] }))
+    const after = readSave(save({ deck: ['CARD.ASCENDERS_BANE', 'CARD.INJURY', 'CARD.INJURY', 'CARD.STRIKE'] }, { deck: ['CARD.DOUBT'] }))
+    expect(newCurses(before, after).map((e: any) => [e.player, e.at])).toEqual([[ME, 'CARD.INJURY.2'], [MATE, 'CARD.DOUBT.1']])
+    expect(newCurses(before, readSave(save({ deck: ['CARD.DOUBT'] }, {}, 2)))).toEqual([])
+    expect(newCurses(null, after)).toEqual([])
+  })
+
+  it('knows who took no damage and who lost a contested relic', () => {
+    const state = readSave(save({ damage: 0, relics: ['RELIC.LANTERN'] }))
+    expect(flawless(state, 'x').map((e: any) => e.player)).toEqual([ME])
+    const contest = { relic: 'RELIC.LANTERN', players: [ME, MATE], at: 'x' }
+    expect(contestLosers(state, contest)).toEqual([{ type: 'rps-loss', player: MATE, at: 'x' }])
+    expect(contestLosers(readSave(save({})), contest)).toBeNull()
+  })
+})
+
+describe('HP from the screen', () => {
+  it('reads current HP out of HUD text', () => {
+    expect(parseHp('Silent  55/70  99  10')).toBe(55)
+    expect(parseHp('3/3 energy, then 12 / 80')).toBe(12)
+    expect(parseHp('99 gold')).toBeNull()
+  })
+
+  it('fires on a big enough drop across one enemy turn', async () => {
+    const readings = [70, 50, 50, 31, null, 10]
+    const hits: number[] = []
+    const watcher = createHitWatcher({ read: async () => readings.shift(), onHit: (h: any) => hits.push(h.lost), wait: async () => {} })
+    for (const turn of ['1', '2', '3']) {
+      await watcher.enemyTurn(turn)
+      await watcher.playerTurn(turn)
+    }
+    expect(hits).toEqual([20])
+  })
+})
+
+describe('following the files', () => {
+  const dirs: string[] = []
+  const temp = () => dirs[dirs.push(fs.mkdtempSync(path.join(os.tmpdir(), 'gg-'))) - 1]
+  afterEach(() => {
+    vi.useRealTimers()
+    for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true })
+  })
+
+  it('marks what was already there, waits for whole lines and survives rotation', () => {
+    vi.useFakeTimers()
+    const file = path.join(temp(), 'log')
+    fs.writeFileSync(file, 'a\n')
+    const seen: [string, boolean][] = []
+    const t = tail(file, (line: string, old: boolean) => seen.push([line, old]))
+    fs.appendFileSync(file, 'b\nhal')
+    t.poll()
+    fs.appendFileSync(file, 'f\n')
+    t.poll()
+    fs.rmSync(file)
+    fs.writeFileSync(file, 'new\n')
+    t.poll()
+    expect(seen).toEqual([['a', true], ['b', false], ['half', false], ['new', false]])
+    t.close()
+  })
+
+  it('emits from the log and the save, for the teammate only what their machine may not know', () => {
+    vi.useFakeTimers()
+    const dir = temp()
+    const saves = path.join(dir, 'steam', ME, 'profile1', 'saves')
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true })
+    fs.mkdirSync(saves, { recursive: true })
+    const log = path.join(dir, 'logs', 'godot.log')
+    const file = path.join(saves, 'current_run_mp.save')
+    fs.writeFileSync(log, `${HELLO}\n${arrive(1, 1)}\n${potion(ME)}\n`)
+    fs.writeFileSync(file, save({}))
+    const found: string[] = []
+    const source = createSts2Source({ dir, mates: true, emit: (e: any) => found.push(`${e.type} ${e.who}`) })
+    fs.writeFileSync(file, save({ damage: 0 }, { deck: ['CARD.DOUBT'] }))
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000))
+    fs.appendFileSync(log, `${potion(MATE)}\n${potion(ME)}\n${combat('X_ELITE')}\n${won('X_ELITE')}\n`)
+    vi.advanceTimersByTime(1100)
+    expect(found.sort()).toEqual(['curse mate', 'elite-down all', 'flawless me', 'potion me'])
+    source.close()
+  })
+})
+
+const spire = sanitizeRuleset({
+  name: 'Spire',
+  rules: [
+    { id: 'r3', type: 'one', trigger: 'Uses a potion', sips: 1 },
+    { id: 'r8', type: 'all', trigger: 'Elite defeated', sips: 1 },
+  ],
+})
+const table = () => upsertPlayer(upsertPlayer(newGame(spire, 0), 'a', 'Ann', 1), 'b', 'Ben', 1)
+const sips = (s: GameState) => s.players.map((p) => p.sips)
+
+describe('firing what was detected', () => {
+  const potionAt = (at: string) => ({ game: 'sts2', type: 'potion', who: 'me' as const, at })
+
+  it('binds by trigger wording, so another ruleset numbered differently cannot misfire', () => {
+    const [sts2] = GAMES
+    expect(ruleFor(sts2, 'potion', spire)?.id).toBe('r3')
+    expect(ruleFor(sts2, 'elite-down', sanitizeRuleset([{ id: 'r8', trigger: 'Team kill' }]))).toBeUndefined()
+  })
+
+  it('counts a shared event once however many machines report it, and keeps it undoable', () => {
+    const found = { game: 'sts2', type: 'elite-down', who: 'all' as const, at: '0.1.1' }
+    let state = apply(table(), 'a', toAction(found, table(), 'a')!, 1000)
+    state = apply(state, 'b', toAction(found, state, 'b')!, 40_000)
+    expect(sips(state)).toEqual([1, 1])
+    expect(state.log.at(-1)!.auto).toBe(true)
+    state = apply(state, 'a', { type: 'undo', seq: state.seq }, 41_000)
+    state = apply(state, 'b', toAction(found, state, 'b')!, 42_000)
+    expect(sips(state)).toEqual([0, 0])
+  })
+
+  it('counts two potions in a row, but not one a person just reported', () => {
+    let state = apply(table(), 'a', toAction(potionAt('1'), table(), 'a')!, 1000)
+    state = apply(state, 'a', toAction(potionAt('1#2'), state, 'a')!, 2000)
+    expect(sips(state)).toEqual([2, 0])
+    state = apply(state, 'b', { type: 'trigger', ruleId: 'r3', targetId: 'a' }, 60_000)
+    state = apply(state, 'a', toAction(potionAt('2'), state, 'a')!, 62_000)
+    expect(sips(state)).toEqual([3, 0])
+  })
+
+  it('names the teammate only when there is exactly one', () => {
+    const found = { game: 'sts2', type: 'potion', who: 'mate' as const, at: '1' }
+    expect(toAction(found, table(), 'a')).toMatchObject({ targetId: 'b' })
+    expect(toAction(found, upsertPlayer(table(), 'c', 'Cat', 1), 'a')).toBeNull()
+  })
+})

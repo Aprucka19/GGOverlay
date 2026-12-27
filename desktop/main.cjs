@@ -2,6 +2,7 @@ const { app, BrowserWindow, globalShortcut, ipcMain, Menu, Tray, nativeImage, sc
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
+const detect = require('./detect/index.cjs')
 
 const page = path.join(__dirname, '..', 'dist', 'index.html')
 const icon = path.join(__dirname, '..', 'dist', 'icon.png')
@@ -169,6 +170,7 @@ else {
     tray.on('click', () => main?.show())
     updateTray()
     updates.start((state) => main && !main.isDestroyed() && main.webContents.send('update:changed', state))
+    detect.register({ app, ipcMain, target: () => main })
     ipcMain.handle('update:current', () => updates.current())
     ipcMain.on('update:apply', (e) => e.sender === main?.webContents && updates.apply())
 

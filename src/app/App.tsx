@@ -10,6 +10,7 @@ import { Editor, type Draft } from './screens/Editor'
 import { loadProfile, saveProfile } from './store'
 import { Sheet } from './ui'
 import { UpdateBanner } from './UpdateBanner'
+import { AutoDetect } from '../detect/AutoDetect'
 
 export type Page = { name: 'home' } | { name: 'library' } | { name: 'editor'; draft: Draft }
 
@@ -54,6 +55,7 @@ export function App() {
     <main>
       <UpdateBanner />
       {screen}
+      {app.code && <AutoDetect />}
       {app.view?.ended && (
         <Sheet title="Game over" onClose={() => void leave()}>
           <p>The host ended the game.</p>
