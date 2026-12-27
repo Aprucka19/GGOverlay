@@ -144,7 +144,7 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .center-text { text-align: center; }
 .panel.side .clips { grid-template-columns: 1fr 1fr; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
-.palette button { width: 100%; text-align: left; }
+.palette:not(.hud) button { width: 100%; text-align: left; }
 .recent li { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 3px 0; font-size: .85rem; }
 .recent li.undone span { text-decoration: line-through; color: var(--muted); }
 .splash { position: absolute; left: 0; right: 0; top: 16%; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; text-align: center; }

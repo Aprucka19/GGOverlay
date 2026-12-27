@@ -31,6 +31,10 @@
 .theme-sts2 .strip-scores li { background: rgb(0 0 0 / .3); border-radius: 4px; }
 .theme-sts2 .strip-scores b { color: var(--parchment); }
 .strip-line .timer small { display: none; }
+/* The opened panel covers the video spot, so it goes on top; drink notices stay above it. */
+.panel.topbar:not(.strip) { z-index: 1; }
+.theme-sts2 .splash { z-index: 3; }
+
 /* `.body` sets its own display, which would otherwise override `hidden`. */
 .panel > .body[hidden] { display: none; }
 

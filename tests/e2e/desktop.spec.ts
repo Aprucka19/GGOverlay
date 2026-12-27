@@ -174,6 +174,22 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await expect(overlay.locator('.splash strong')).toBeVisible()
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
 
+  // The drink video box sits under the opened panel, not across its buttons.
+  const covered = await overlay.locator('.cams.floating').evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    return !!document.elementFromPoint(b.x + b.width / 2, b.y + 8)?.closest('.panel')
+  })
+  expect(covered).toBe(true)
+  // Quick rules leave the header's buttons their own size.
+  const command = (cmd: string) =>
+    app.evaluate(({ BrowserWindow }, c) => {
+      BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', c)
+    }, cmd)
+  await command('palette')
+  await expect(overlay.getByText('What happened?')).toBeVisible()
+  expect((await overlay.getByRole('button', { name: 'Soundboard' }).boundingBox())!.width).toBeLessThan(90)
+  await command('interactive')
+
   await overlay.getByRole('button', { name: /Settings & connections/ }).click()
   await overlay.getByRole('button', { name: /Overlay$/ }).click()
   await overlay.getByRole('button', { name: 'Arrange on screen' }).click()
