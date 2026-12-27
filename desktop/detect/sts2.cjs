@@ -91,6 +91,8 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
   const hits =
     screenReader &&
     createHitWatcher({
+      // For testing against the game, where a 20 HP hit is hard to arrange.
+      threshold: Number(process.env.GG_DETECT_HIT) || 20,
       read: async () => {
         try {
           const hp = parseHp(await screenReader.text())
@@ -115,7 +117,11 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
     if (event.type === 'combat-start') {
       room = event.at
       hits?.start()
-    } else if (event.type === 'enemy-move') return hits?.enemyMove()
+    } else if (event.type === 'enemy-move') {
+      room = event.at // detection may have been switched on mid-fight
+      return hits?.enemyMove()
+    }
+
     if (['combat-won', 'death', 'run-end'].includes(event.type)) hits?.stop()
 
     if (event.type === 'combat-won') {
