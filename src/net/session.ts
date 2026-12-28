@@ -1,4 +1,5 @@
 import { apply, newGame, tick, upsertPlayer } from '../core/engine'
+import { cleanJam } from '../core/jam'
 import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Action, GameState, Ruleset } from '../core/types'
 import { MAX_BASE64, makeClip, type Clip } from '../sounds/clips'
@@ -254,6 +255,7 @@ export function createSession(opts: SessionOptions) {
       emit()
     } else if (msg.t === 'end') {
       ended = true
+      if (snap) snap = { ...snap, game: { ...snap.game, jam: undefined } }
       emit()
     }
   }
@@ -262,7 +264,7 @@ export function createSession(opts: SessionOptions) {
     if (snap && (next.epoch < snap.epoch || (next.epoch === snap.epoch && next.rev < snap.rev))) return
     let game: GameState
     try {
-      game = { ...next.game, ruleset: sanitizeRuleset(next.game.ruleset) }
+      game = { ...next.game, ruleset: sanitizeRuleset(next.game.ruleset), jam: cleanJam(next.game.jam) }
     } catch {
       return
     }

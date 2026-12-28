@@ -1,5 +1,6 @@
 // Controls the Spotify app on this computer. No Spotify account, key or web request is involved.
-// macOS only, through AppleScript. The first call makes macOS ask to let GGOverlay control Spotify.
+// Playback control is macOS only, through AppleScript; the first call makes macOS ask to let
+// GGOverlay control Spotify. Opening a shared Jam link works on every platform.
 const { execFile } = require('node:child_process')
 
 const SEP = '\u001f'
@@ -69,7 +70,30 @@ async function read() {
   }
 }
 
-function register(ipcMain) {
+/** A Spotify Jam invite link, or null. The same rule as src/core/jam.ts. */
+function jamLink(input) {
+  if (typeof input !== 'string' || input.length > 500) return null
+  let url
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  const ok =
+    (url.hostname === 'spotify.link' && /^\/[A-Za-z0-9]{4,40}\/?$/.test(url.pathname)) ||
+    (url.hostname === 'open.spotify.com' && /^\/socialsession\/[A-Za-z0-9_-]{8,100}\/?$/.test(url.pathname))
+  return ok ? `https://${url.hostname}${url.pathname}` : null
+}
+
+function register(ipcMain, { shell, clipboard }) {
+  ipcMain.handle('jam:open', async (_e, input) => {
+    const url = jamLink(input)
+    if (url) await shell.openExternal(url)
+    return !!url
+  })
+  // Hands the page the clipboard only when it holds a Jam link.
+  ipcMain.handle('jam:clipboard', () => jamLink(clipboard.readText()))
   if (process.platform !== 'darwin') return
   ipcMain.handle('spotify:read', read)
   ipcMain.handle('spotify:command', async (_e, name, value) => {
@@ -79,4 +103,4 @@ function register(ipcMain) {
   })
 }
 
-module.exports = { register, read, parse, request }
+module.exports = { register, read, parse, request, jamLink }

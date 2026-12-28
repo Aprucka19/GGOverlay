@@ -201,7 +201,7 @@ export function Overlay() {
       <button class={side === 'sounds' ? 'primary' : ''} data-direct aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
         🔊
       </button>
-      {spotify && (
+      {(spotify || snap.game.jam) && (
       <button class={side === 'spotify' ? 'primary' : ''} data-direct aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
         🎵
       </button>

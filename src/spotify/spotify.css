@@ -6,3 +6,6 @@
 .spotify .times { display: flex; justify-content: space-between; margin-top: -6px; }
 .spotify .controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .spotify .muted { font-size: .8rem; }
+.jam { display: flex; flex-direction: column; gap: 8px; }
+.spotify + .jam { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.jam .muted { font-size: .8rem; }

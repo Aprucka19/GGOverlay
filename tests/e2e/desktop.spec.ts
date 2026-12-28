@@ -229,3 +229,33 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await expect(videos).toHaveCount(0)
   await app.close()
 })
+
+test('the desktop app opens only Spotify Jam links', async () => {
+  const app = await _electron.launch({
+    args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`],
+    env: { ...process.env, GG_ALLOW_MULTIPLE: '1' },
+  })
+  const main = await app.firstWindow()
+  // Record instead of opening a browser, and leave the real clipboard alone.
+  await app.evaluate(({ shell, clipboard }) => {
+    const opened: string[] = []
+    Object.assign(globalThis, { opened, copied: '' })
+    shell.openExternal = async (url) => void opened.push(url)
+    clipboard.readText = () => (globalThis as any).copied
+  })
+  const copy = (text: string) => app.evaluate((_e, t) => void Object.assign(globalThis, { copied: t }), text)
+
+  await copy('my password')
+  expect(await main.evaluate(() => (window as any).ggDesktop.jamFromClipboard())).toBeNull()
+  expect(await main.evaluate(() => (window as any).ggDesktop.openJam('https://evil.example/x'))).toBe(false)
+
+  await main.getByLabel('Your name').fill('Desk')
+  await main.getByRole('button', { name: 'Host game' }).click()
+  await copy('https://spotify.link/ZlnQyFbuLIb\n')
+  await main.getByRole('button', { name: '🎵 Jam' }).click()
+  await main.getByRole('button', { name: 'Share the Jam link I copied' }).click()
+  await main.getByRole('button', { name: 'Close' }).click()
+  await main.getByRole('button', { name: 'Join Jam' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual(['https://spotify.link/ZlnQyFbuLIb'])
+  await app.close()
+})

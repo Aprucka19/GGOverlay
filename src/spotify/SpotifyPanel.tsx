@@ -1,14 +1,27 @@
 import { OpenSettings } from '../app/OpenSettings'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clock } from '../core/format'
+import { useApp } from '../app/controller'
 import { spotify, type NowPlaying } from './api'
+import { JamBox } from './Jam'
 import './spotify.css'
 
 const POLL_MS = 1500
 const SKIP_MS = 15_000
 
-/** What the Spotify app on this computer is playing, with its controls. */
+/** The music box: this computer's Spotify where it can be controlled, and the room's Jam. */
 export function SpotifyPanel() {
+  return (
+    <>
+      {spotify && <Player />}
+      <JamBox />
+    </>
+  )
+}
+
+/** What the Spotify app on this computer is playing, with its controls. */
+function Player() {
+  const jam = useApp().view?.snap?.game.jam
   const [now, setNow] = useState<NowPlaying | null>(null)
   const sliding = useRef(false)
 
@@ -80,7 +93,11 @@ export function SpotifyPanel() {
           onChange={(e) => ((sliding.current = false), void send('volume', Number(e.currentTarget.value)))}
         />
       </label>
-      <p class="muted">Controls only your own Spotify. In a Discord listen along, pausing or skipping can drop you out of sync.</p>
+      <p class="muted">
+        {jam
+          ? 'These are your Spotify’s own buttons. In a Jam, playback is shared, so pause and skip may affect everyone.'
+          : 'Controls only your own Spotify. In a Discord listen along, pausing or skipping can drop you out of sync.'}
+      </p>
     </div>
   )
 }

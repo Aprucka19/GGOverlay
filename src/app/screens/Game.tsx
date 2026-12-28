@@ -13,6 +13,7 @@ import { CopyButton, Qr, Sheet } from '../ui'
 import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
 import { ConnectionsStrip } from '../../detect/Connections'
+import { JamBox } from '../../spotify/Jam'
 import { Modifier } from './Modifier'
 import { OverlaySettings } from './OverlaySettings'
 import { Soundboard } from './Soundboard'
@@ -55,7 +56,7 @@ function useWakeLock() {
 
 export function Game({ edit, library }: { edit: (d: Draft) => void; library: () => void }) {
   const app = useApp()
-  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave' | 'sounds'>('')
+  const [sheet, setSheet] = useState<'' | 'invite' | 'me' | 'rules' | 'overlay' | 'leave' | 'sounds' | 'jam'>('')
   const [overlayOn, setOverlayOn] = useState(false)
   const snap = app.view?.snap
   useSecondTick()
@@ -109,10 +110,16 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
         <>
           <h2 class="set-name">{snap.game.ruleset.name}</h2>
           <ConnectionsStrip app={app} />
+          {snap.game.jam && (
+            <div class="card">
+              <JamBox />
+            </div>
+          )}
           <Board app={app} />
           <div class="row actions">
             <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>
             <button onClick={() => setSheet('sounds')}>🔊 Sounds</button>
+            <button onClick={() => setSheet('jam')}>🎵 Jam</button>
             <button onClick={() => setSheet('me')}>👤 Me</button>
             <button onClick={() => setSheet('rules')}>📚 Rules</button>
             {desktop && <button class={overlayOn ? 'primary' : ''} onClick={toggleOverlay}>🖥️ Overlay {overlayOn ? 'on' : 'off'}</button>}
@@ -178,6 +185,11 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
       {sheet === 'sounds' && (
         <Sheet title="Sounds" onClose={() => setSheet('')}>
           <Soundboard />
+        </Sheet>
+      )}
+      {sheet === 'jam' && (
+        <Sheet title="Spotify Jam" onClose={() => setSheet('')}>
+          <JamBox />
         </Sheet>
       )}
       {sheet === 'me' && me && <MeSheet name={me.name} modifier={me.modifier} close={() => setSheet('')} />}

@@ -1,5 +1,6 @@
 import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
+import { jamLink } from './jam'
 import { cleanName, sanitizeRuleset } from './rulesets'
 import { deferDrinking, expireRounds, finishDrinking, openRound, removeDrinker } from './rounds'
 
@@ -161,6 +162,15 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       const players = state.players.map((p) => ({ ...p, sips: 0, joinedPaceHits: 0, joinedCounters: {} }))
       const next = { ...state, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now, log: [], rounds: [] }
       return record(next, now, { kind: 'info', message: 'New round. Counts reset.', sips: {} })
+    }
+    case 'jam': {
+      const me = state.players.find((p) => p.id === actorId)
+      if (!me) return state
+      if (action.url === null) return state.jam ? { ...state, jam: undefined } : state
+      const url = jamLink(action.url)
+      if (!url || state.jam?.url === url) return state
+      // Logged so that everyone is told it is there to join.
+      return record({ ...state, jam: { url, by: actorId } }, now, { kind: 'info', message: `${me.name} shared a Spotify Jam.`, sips: {} })
     }
     default:
       return state
