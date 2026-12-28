@@ -105,7 +105,7 @@ export function placement(own: Panel & { layouts: Layouts }, game: string | unde
     width: design.panelWidth,
     height: 0,
     bar: above ? { x: 0.5, y: -(area.y + BAR_HEIGHT) / 2 / area.height } : { x: design.inHud.x, y: design.inHud.y },
-    barWidth: Math.round(Math.min(680, area.width * (above ? 0.46 : design.inHud.width))),
+    barWidth: Math.round(Math.min(760, area.width * (above ? 0.5 : design.inHud.width))),
     videos: design.videos,
     news: design.news,
   }

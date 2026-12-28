@@ -53,6 +53,7 @@
 /* The buttons at the end of the resting strip. */
 .strip-line .media { display: flex; gap: 6px; }
 .strip-line .media button { padding: 2px 10px; }
+.strip-line { gap: 14px; }
 
 /* Smaller than the standard banner: it sits over a game. */
 .theme-sts2 .splash .mine strong { font-size: 3rem; }

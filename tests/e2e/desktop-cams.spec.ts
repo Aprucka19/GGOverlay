@@ -43,6 +43,15 @@ test('the overlay carries the video, and a phone or friend sees it', async ({ br
   await expect.poll(() => playing(overlay, 'Desk'), { timeout: 20_000 }).toBeGreaterThan(0.5)
   await expect.poll(() => playing(friend, 'Desk'), { timeout: 20_000 }).toBeGreaterThan(0.5)
   await expect(overlay.locator('.cams .live')).toContainText('LIVE to 1')
+  // Opening the soundboard leaves the camera links alone: the very same video stays on screen.
+  const video = overlay.locator('.cams li[data-player="Fran"] video')
+  await video.evaluate((v) => Object.assign(v, { kept: true }))
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
+  await expect(overlay.locator('.panel.side')).toBeVisible()
+  await overlay.waitForTimeout(500)
+  expect(await video.evaluate((v: any) => v.kept)).toBe(true)
+  await expect(overlay.locator('.cams .live')).toContainText('LIVE to 1')
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
   // The main window hands the video to the overlay.
   await expect(main.locator('.cams video')).toHaveCount(0)
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/overlay-cams.png`, omitBackground: true })

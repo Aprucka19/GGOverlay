@@ -47,7 +47,7 @@ export function Overlay() {
   const news = spot.news ?? { x: 0.5, y: 0.16 }
   const [control, setControl] = useState(false)
   /** Which box is open beside the panel. */
-  const [side, setSide] = useState<'' | 'sounds' | 'spotify'>('')
+  const [side, setSide] = useState<'' | 'sounds' | 'spotify' | 'waiting'>('')
   useSecondTick()
 
   const awake = mode !== 'locked'
@@ -93,15 +93,14 @@ export function Overlay() {
     .reverse()
   const now = lined.filter((d) => !d.later).map((d) => d.e)
   const waiting = lined.filter((d) => d.later).map((d) => d.e)
-  const [showWaiting, setShowWaiting] = useState(false)
   const others = events.filter((e) => !e.sips[app.meId]).reverse()
-  const cards = [...now, ...others, ...(showWaiting ? waiting : [])].sort((a, b) => Number(waiting.includes(a)) - Number(waiting.includes(b)) || b.seq - a.seq)
+  const cards = [...now, ...others].sort((a, b) => b.seq - a.seq)
   const sum = (list: GameEvent[]) => list.reduce((total, e) => total + (e.sips[app.meId] ?? 0), 0)
   const answers = (e: GameEvent) =>
     e.sips[app.meId] ? (
       <>
         <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
-        {!waiting.includes(e) && <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>}
+        <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>
       </>
     ) : (
       <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
@@ -194,6 +193,11 @@ export function Overlay() {
   // Sounds and music are one click away even while the overlay rests.
   const media = snap && (
     <>
+      {waiting.length > 0 && (
+        <button class={`later-count ${side === 'waiting' ? 'primary' : ''}`} data-direct aria-label={`${describeSips(sum(waiting))} waiting`} title={`${describeSips(sum(waiting))} waiting`} aria-expanded={side === 'waiting'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'waiting' ? '' : 'waiting')}>
+          ⏳ {sum(waiting)}
+        </button>
+      )}
       <button class={side === 'sounds' ? 'primary' : ''} data-direct aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
         🔊
       </button>
@@ -298,7 +302,7 @@ export function Overlay() {
         {awake && !bar && <div class={`resize ${bottom ? 'n' : 's'}${right ? 'w' : 'e'}`} title="Drag to resize" {...resize} />}
       </div>
 
-      {side && snap && (
+      {!!side && !!snap && (
         <div
           class="panel side"
           data-hit
@@ -311,7 +315,23 @@ export function Overlay() {
               : { left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }
           }
         >
-          {side === 'sounds' ? <ClipGrid /> : <SpotifyPanel />}
+          {side === 'sounds' ? (
+            <ClipGrid />
+          ) : side === 'spotify' ? (
+            <SpotifyPanel />
+          ) : (
+            <>
+              <p class="prompt">{waiting.length ? `${describeSips(sum(waiting))} waiting` : 'Nothing waiting'}</p>
+              <ul class="waiting">
+                {waiting.map((e) => (
+                  <li key={e.seq}>
+                    <span>{e.message}</span>
+                    <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
@@ -331,14 +351,16 @@ export function Overlay() {
         />
       )}
 
+      {/* Keyed, so that boxes opening beside it never restart the camera links. */}
       <DrinkCams
+        key="cams"
         at={spot.videos ? place(spot.videos, area, column ?? { width: 360, height: 190 }, view) : undefined}
         column={column}
       />
 
-      {(cards.length > 0 || waiting.length > 0) && (
+      {cards.length > 0 && (
         <div class={`splash ${cards.length > 1 ? 'many' : ''}`} style={spot.news ? { top: `${place(spot.news, area, { width: 0, height: 120 }, view).top}px`, '--room': `${Math.max(180, Math.round(area.y + area.height * 0.76 - place(spot.news, area, { width: 0, height: 120 }, view).top - 50))}px`, left: `${2 * (area.x + spot.news.x * area.width) - innerWidth}px` } : undefined}>
-          {cards.length === 1 && !waiting.length ? (
+          {cards.length === 1 ? (
             cards.map((e) => (
               <div key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'} data-hit>
                 <strong>{headline(e, snap!.game.players, app.meId)}</strong>
@@ -350,24 +372,17 @@ export function Overlay() {
             // Several stack up, newest first, each answered on its own. Undo lives in the opened panel.
             <>
               <p class="tally" data-hit>
-                {now.length ? `You owe ${describeSips(sum(now))}` : waiting.length ? 'Nothing to drink right now' : `${others.length} penalties`}
-                {waiting.length > 0 && (
-                  <button data-direct aria-expanded={showWaiting} onClick={() => setShowWaiting(!showWaiting)}>
-                    ⏳ {describeSips(sum(waiting))} waiting
-                  </button>
-                )}
+                {now.length ? `You owe ${describeSips(sum(now))}` : `${others.length} penalties`}
               </p>
-              {cards.length > 0 && (
                 <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
                   {cards.map((e) => (
-                    <li key={e.seq} class={`${e.sips[app.meId] ? 'mine' : 'other'} ${waiting.includes(e) ? 'later' : ''}`}>
+                    <li key={e.seq} class={`${e.sips[app.meId] ? 'mine' : 'other'}`}>
                       <strong>{headline(e, snap!.game.players, app.meId)}</strong>
                       <span>{e.message}</span>
                       <p class="row">{answers(e)}</p>
                     </li>
                   ))}
                 </ul>
-              )}
             </>
           )}
         </div>
