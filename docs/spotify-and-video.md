@@ -8,6 +8,7 @@ check the linked page before relying on exact wording.
 | Question | Answer |
 | --- | --- |
 | Spotify song info, pause, skip, seek, volume in the overlay | **Yes, built for macOS** by controlling the Spotify app on the same computer. No account, key or setup. |
+| Spotify Jam from our app | **Share and join, yes** (all platforms). **Creating a Jam, no**: no public way. Start it in Spotify and share its link. |
 | Same on Windows | Possible except volume needs a second mechanism. **Not built** (nothing to test it on here). |
 | Show friends' **Discord** video in the overlay | **No permitted route.** |
 | Cameras of whoever is drinking, with "Done" | **Yes, built** with the app's own WebRTC cameras, signalled over the existing relays. |
@@ -57,13 +58,51 @@ and was not tested.** Unofficial reports say:
 - when the host pauses or skips, listeners follow;
 - nothing found about a listener seeking. Treat it as likely to break sync until tried.
 
-The panel says so under the controls. Volume is always safe. Spotify's article also says listen
+The panel says so under the controls. Volume is always safe.
+
+Our buttons do nothing different during a listen along: they send the same AppleScript to the same
+local app, and GGOverlay has no connection to Discord. That is from the code; **no listen along was
+run**. Spotify's article also says listen
 along is unavailable while you are in a voice channel, and some desktop users
 [report it broken](https://community.spotify.com/forum/en/discussion/7561370/listen-along-feature-on-discord-not-working-with-the-spotify-app),
 so it is worth confirming how your group does it today.
 
 **To check with the group (two minutes):** one hosts, one listens along with the panel open. Does the
 listener's panel show the host's track? Then try volume, +15 s and pause, and see which drop them out.
+
+### Spotify Jam (built)
+
+**Using it.** The host starts a Jam in Spotify, chooses **Invite → Share link**, then in GGOverlay
+presses **🎵 Jam → Share the Jam link I copied** (or pastes it; browsers only paste). Anyone in the
+room can share. Everyone is told, and sees **Join Jam** on the game screen and in the overlay's 🎵
+box, with **Copy link** and **Stop sharing**. The shared link goes when the room ends. Stopping
+sharing does not end the Jam itself.
+
+**Premium.** Needed to start a Jam and to join one remotely; free accounts can only join in person
+([Spotify's article](https://support.spotify.com/us/article/jam/)).
+
+**What is not possible.** No public API creates, reads, joins or leaves a Jam (none found), and the
+desktop app's scripting dictionary has nothing for it. The desktop client uses a private
+`social-connect` API, which the developer terms put off limits; not used.
+
+**What Join does.** It opens the link in the browser, which offers to open Spotify. Spotify's
+desktop app can join from there, but
+[users report](https://community.spotify.com/t5/Desktop-Windows/Jam-Won-t-Open-To-Desktop-App/td-p/6047122)
+it sometimes opens with no prompt. Fallback: join on a phone, then move playback to the computer with
+Spotify Connect.
+
+**Safety.** Only `https://spotify.link/<code>` and `https://open.spotify.com/socialsession/<token>`
+are accepted, with the query removed. Checked when shared, when a snapshot arrives and again in the
+desktop main process (`src/core/jam.ts`, `desktop/spotify.cjs`; a test holds the two together).
+
+**Not verified** (needs two real Premium accounts):
+
+- the link formats: they come from third parties, not from Spotify's documentation. If **Share**
+  refuses a real invite link, that is the first place to look;
+- that Join gets a desktop listener into the Jam, on macOS or Windows;
+- that a remote guest's panel shows the Jam's track, and what pause, skip and seek do to the others.
+
+A host on an older GGOverlay ignores a shared link, so update the host.
 
 ## 2. Discord video
 

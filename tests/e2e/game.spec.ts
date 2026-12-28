@@ -119,3 +119,33 @@ test('upload a sound and play it from the board', async ({ page }) => {
   await page.getByRole('button', { name: /boing/ }).click()
   expect(errors).toEqual([])
 })
+
+test('a Spotify Jam link is shared with the room and taken back', async ({ browser }) => {
+  const host = await (await browser.newContext()).newPage()
+  const guest = await (await browser.newContext({ viewport: { width: 375, height: 700 } })).newPage()
+  errors.length = 0
+  await enter(host, 'Hanna')
+  await host.getByRole('button', { name: 'Host game' }).click()
+  const code = await host.locator('.code-chip').innerText().then((t) => t.slice(0, 9))
+  await enter(guest, 'Gus', `#join=${code.replace('-', '')}`)
+  await guest.getByRole('button', { name: 'Join' }).click()
+  await expect(host.locator('.player')).toHaveCount(2)
+
+  await host.getByRole('button', { name: '🎵 Jam' }).click()
+  await host.getByLabel('Spotify Jam link').fill('https://evil.example/jam')
+  await host.getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(host.getByText('That is not a Jam link')).toBeVisible()
+  await host.getByLabel('Spotify Jam link').fill('https://spotify.link/ZlnQyFbuLIb')
+  await host.getByRole('button', { name: 'Share', exact: true }).click()
+  await host.getByRole('button', { name: 'Close' }).click()
+
+  await expect(guest.locator('.card', { hasText: 'Hanna shared a Spotify Jam' })).toBeVisible()
+  await guest.context().route('https://spotify.link/**', (route) => route.fulfill({ contentType: 'text/html', body: 'jam' }))
+  const popup = guest.waitForEvent('popup')
+  await guest.getByRole('button', { name: 'Join Jam' }).click()
+  expect((await popup).url()).toBe('https://spotify.link/ZlnQyFbuLIb')
+
+  await guest.getByRole('button', { name: 'Stop sharing' }).click()
+  await expect(host.getByRole('button', { name: 'Join Jam' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

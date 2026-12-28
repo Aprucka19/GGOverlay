@@ -14,6 +14,10 @@ export interface Desktop {
   overlayDisplay(): Promise<{ x: number; y: number; width: number; height: number } | null>
   setInteractive(on: boolean): void
   quit(): void
+  /** Opens a shared Spotify Jam link; refuses anything else. */
+  openJam(url: string): Promise<boolean>
+  /** The Jam link on the clipboard, if that is what is there. */
+  jamFromClipboard(): Promise<string | null>
   currentUpdate(): Promise<Update | null>
   applyUpdate(): void
   onUpdate(cb: (update: Update | null) => void): () => void

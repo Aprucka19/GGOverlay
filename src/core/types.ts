@@ -13,6 +13,7 @@ export interface Rule {
   event?: string
 }
 
+import type { Jam } from './jam'
 import type { Round } from './rounds'
 
 export interface Ruleset {
@@ -76,6 +77,8 @@ export interface GameState {
   seen?: Record<string, number>
   /** Drinks still being drunk; missing from hosts before 2.2. */
   rounds?: Round[]
+  /** The Spotify Jam shared with the room. */
+  jam?: Jam
   log: GameEvent[]
   seq: number
 }
@@ -93,3 +96,5 @@ export type Action =
   | { type: 'remove'; playerId: string }
   | { type: 'ruleset'; ruleset: Ruleset }
   | { type: 'reset' }
+  /** Share a Spotify Jam link with the room, or null to stop sharing it. */
+  | { type: 'jam'; url: string | null }

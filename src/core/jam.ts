@@ -1,0 +1,32 @@
+/** A Spotify Jam someone started in Spotify and shared with the room. */
+export interface Jam {
+  url: string
+  /** Player id of whoever shared it. */
+  by: string
+}
+
+/**
+ * The link if it is one of the two forms a Jam invite takes, else null. Another player's text ends up
+ * opened on this computer, so anything else is refused, and the query is dropped: short links accept
+ * parameters that change where they lead. desktop/spotify.cjs holds the same rule.
+ */
+export function jamLink(input: unknown): string | null {
+  if (typeof input !== 'string' || input.length > 500) return null
+  let url: URL
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  const ok =
+    (url.hostname === 'spotify.link' && /^\/[A-Za-z0-9]{4,40}\/?$/.test(url.pathname)) ||
+    (url.hostname === 'open.spotify.com' && /^\/socialsession\/[A-Za-z0-9_-]{8,100}\/?$/.test(url.pathname))
+  return ok ? `https://${url.hostname}${url.pathname}` : null
+}
+
+/** For state received from another device. */
+export function cleanJam(jam: Jam | undefined): Jam | undefined {
+  const url = jamLink(jam?.url)
+  return url ? { url, by: String(jam!.by).slice(0, 64) } : undefined
+}

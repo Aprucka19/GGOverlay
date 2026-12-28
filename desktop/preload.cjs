@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   setInteractive: (on) => ipcRenderer.send('overlay:interactive', !!on),
   setHitAreas: (areas) => ipcRenderer.send('overlay:hit', areas),
   quit: () => ipcRenderer.send('app:quit'),
+  openJam: (url) => ipcRenderer.invoke('jam:open', url),
+  jamFromClipboard: () => ipcRenderer.invoke('jam:clipboard'),
   currentUpdate: () => ipcRenderer.invoke('update:current'),
   applyUpdate: () => ipcRenderer.send('update:apply'),
   onUpdate(callback) {
