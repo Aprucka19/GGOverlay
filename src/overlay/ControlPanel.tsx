@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks'
-import { describeSips } from '../core/format'
+import { describeSips, logLine } from '../core/format'
 import { prettyCode } from '../net/crypto'
 import { act, type AppState } from '../app/controller'
 import { webBase } from '../app/links'
 import { RULE_KIND } from '../app/screens/Board'
 import { status } from '../app/screens/Game'
-import { Modifier } from '../app/screens/Modifier'
+import { Modifier, Strengths } from '../app/screens/Modifier'
 import { CopyButton, Qr } from '../app/ui'
 import { Connections } from '../detect/Connections'
 import { SettingsScreen } from '../settings/SettingsScreen'
@@ -57,32 +57,33 @@ export function ControlPanel({ app, close, arrange }: { app: AppState; close: ()
                 </li>
               ))}
             </ul>
+            <Strengths app={app} />
             <h3>Recent</h3>
             <ul class="recent">
               {[...snap.game.log].reverse().map((e) => (
                 <li key={e.seq} class={e.undone ? 'undone' : ''}>
-                  <span>{e.message}</span>
+                  <span>{logLine(e, snap.game.players)}</span>
                   {!e.undone && Object.keys(e.sips).length > 0 && <button onClick={() => act({ type: 'undo', seq: e.seq })}>Undo</button>}
                 </li>
               ))}
             </ul>
           </>
         )}
-        {tab === 'me' && me && <Me key={me.id} name={me.name} modifier={me.modifier} />}
+        {tab === 'me' && me && <Me key={`${me.id} ${me.modifier} ${me.own}`} name={me.name} modifier={me.modifier} own={me.own} />}
       </div>
     </div>
   )
 }
 
-function Me({ name, modifier }: { name: string; modifier: number }) {
-  const [draft, setDraft] = useState({ name, modifier })
+function Me({ name, modifier, own }: { name: string; modifier: number; own?: number }) {
+  const [draft, setDraft] = useState({ name, modifier: own ?? modifier })
   return (
     <>
       <label>
         Name
         <input value={draft.name} maxLength={24} onInput={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
       </label>
-      <Modifier value={draft.modifier} onChange={(m) => setDraft({ ...draft, modifier: m })} />
+      <Modifier locked={own !== undefined} value={own === undefined ? draft.modifier : modifier} onChange={(m) => setDraft({ ...draft, modifier: m })} />
       <button class="primary" disabled={!draft.name.trim()} onClick={() => act({ type: 'profile', name: draft.name.trim(), modifier: draft.modifier })}>
         Save
       </button>

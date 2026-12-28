@@ -149,3 +149,26 @@ test('a blocked camera offers the settings page that fixes it', async () => {
   await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual(['x-apple.systempreferences:com.apple.preference.security?Privacy_Camera'])
   await app.close()
 })
+
+test('cameras start off, and my own tile offers to turn mine on', async () => {
+  const app = await launch()
+  const main = await app.firstWindow()
+  await main.evaluate((url) => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] })), RELAY_URL)
+  await main.reload()
+  await main.getByLabel('Your name').fill('Ivy')
+  await main.getByLabel('Ruleset').selectOption({ label: '⚡ Winecraft (8 rules)' })
+  await main.getByRole('button', { name: 'Host game' }).click()
+  const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
+  await main.getByRole('button', { name: /A toast/ }).click()
+  const tile = overlay.locator('.cams li[data-player="Ivy"]')
+  const offer = tile.getByRole('button', { name: /Show my camera/ })
+  await expect(offer).toBeVisible()
+  // It must not lie under Done.
+  const [a, b] = [(await offer.boundingBox())!, (await tile.getByRole('button', { name: 'Done' }).boundingBox())!]
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/camera-offer.png` })
+  await offer.click()
+  await expect.poll(() => tile.locator('video').evaluate((v: HTMLVideoElement) => (v.videoWidth ? v.currentTime : 0)), { timeout: 15_000 }).toBeGreaterThan(0.3)
+  await expect(offer).toHaveCount(0)
+  await app.close()
+})

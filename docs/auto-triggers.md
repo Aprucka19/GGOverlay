@@ -49,14 +49,56 @@ For Slay the Spire 2 (measured on a 16:9 combat screen):
 - Drink videos: a column down the left edge, under the relics and left of the characters. The
   pictures shrink as more people drink, and each shows the sips that player still owes.
 - Announcements: mid-screen. What you owe stacks there, newest first, until you answer each with
-  **Done** or **Wait**; waiting drinks leave the middle of the screen for a ⏳ counter beside the sound buttons, which opens them. A camera left unanswered
+  **Done** or **Wait**; waiting drinks leave the middle of the screen for a ⏳ counter beside the sound buttons, which opens them.
+  **Resume** there (or on the game screen) puts the notice and your camera back up, and tells everyone. A camera left unanswered
   comes down after a minute or so, and the drink moves to waiting. Other players' penalties are
   news with **Got it**, and time out. Undo is in the opened panel, over the last 15 entries.
 - The sound and music buttons on the strip, the buttons on notices and Done on a video take a click
   without waking the overlay. A list long enough to scroll takes the mouse as a whole.
 - Its look (`sts2.css`) is drawn in CSS; no game art or fonts are used.
 
+For Minecraft the picture fills any screen, so everything is placed by the screen's edges: the strip
+left of the boss bars, drink videos down the left above the chat, announcements above the crosshair.
+Its look (`winecraft.css`) follows the Winecraft rulebook: lined paper, ink and a green spine.
+
 The design assumes the game is full screen. In a window, drag the pieces into place.
+
+## Minecraft: Java Edition
+
+The game writes every chat line to `logs/latest.log`, and deaths and advancements are chat lines, so
+the log is all that is read; no mod is needed. Lines typed by players are told apart from the game's
+own and ignored. Each computer reports only its own player. The game must be in English.
+
+| Event | From |
+|---|---|
+| Dies | the death message |
+| Murders a teammate | the victim's death message, reported by the murderer's computer. The victim's own death is then left out, if the murderer is connected |
+| First to an advancement | the advancement message; the host remembers who was first for the whole game |
+| Dies in the Nether | the server add-on |
+
+Chat does not say where somebody died. `integrations/minecraft/winecraft-datapack` is a small data
+pack that does: copy it into the server world's `datapacks` folder and run `/reload`. Without it a
+Nether death counts as an ordinary one.
+
+## Empty glasses
+
+With `"pace": { "minutes": 30, "sips": 20, "glass": true }` the timed check asks for an empty glass, not
+a new drink: totals are rounded up to the next whole glass (20 sips), and to at least what the pace
+asks for since the last check, so nobody drinks ahead. Drinks already owed or waiting count as part of it, and Done clears them all.
+
+**⏸ Pause** asks the team for a break, in a meeting. If everyone agrees the clock stops, until a second vote starts
+it again from where it was. Deaths and other rules still count during a break.
+
+## Meetings
+
+A rule of type `meeting` makes nobody drink. It opens a meeting over the game with everyone's camera,
+and the team votes on whether the accused drinks, and how much. The accused has no vote, and cannot change the
+amount, name someone else or end the meeting. Changing the question restarts the vote. All the
+others have to agree. A nay keeps the meeting open, to change the punishment and vote again; ending it lets
+the accused off. Players who are offline are not waited for.
+**Smaller** and **Bigger** size it over the game, from a corner to the whole screen, and it stays that way.
+**🔔 Meeting** calls one without a rule. A meeting ends with the vote, with **End meeting**, or by
+itself after 15 minutes. Versions before 2.3 do not know this type, so everyone needs to update.
 
 ## Connections
 

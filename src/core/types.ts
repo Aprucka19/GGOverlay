@@ -14,8 +14,6 @@ export interface Rule {
   sips: number
   /** In an automatic ruleset, the game event that fires this rule. Absent: reported by hand. */
   event?: string
-  /** Meetings only: the vote has to be unanimous. */
-  unanimous?: boolean
 }
 
 import type { Jam } from './jam'
@@ -31,7 +29,8 @@ export interface Ruleset {
   /** The game this ruleset is wired to (see integrations.ts). Absent: a manual ruleset. */
   game?: string
   /** Every `minutes`, anyone behind `sips` x (times elapsed) catches up. */
-  pace: { minutes: number; sips: number } | null
+  /** `glass`: everyone must also have finished whatever glass they are on, and shows it empty. */
+  pace: { minutes: number; sips: number; glass?: boolean } | null
   rules: Rule[]
 }
 
@@ -54,6 +53,8 @@ export interface Player {
   name: string
   /** Multiplier on every penalty, e.g. 0.5 for a lightweight. */
   modifier: number
+  /** Set while the host has fixed their strength: what they chose themselves, for when it is released. */
+  own?: number
   sips: number
   /** Pace counters at the moment of joining, so latecomers are not made to catch up. */
   joinedPaceHits: number
@@ -68,7 +69,13 @@ export interface GameEvent {
   message: string
   /** Sips each player takes, by player id. */
   sips: Record<string, number>
-  kind: 'rule' | 'finish' | 'pace' | 'info'
+  /** 'meeting': one was called. The meeting itself is on screen, so it is not announced as well. */
+  kind: 'rule' | 'finish' | 'pace' | 'info' | 'meeting' | 'resume' | 'glass'
+  /** For 'resume': who is drinking after all, and what the drink was for. */
+  by?: string
+  reason?: string
+  /** For 'glass': all each player still has to drink, with what they already owed. */
+  left?: Record<string, number>
   undone?: boolean
   /** Fired by a detector rather than reported by a person. */
   auto?: boolean
@@ -78,7 +85,11 @@ export interface GameState {
   ruleset: Ruleset
   players: Player[]
   startedAt: number
+  /** When the team stopped the clock. `startedAt` moves on by as much when it starts again. */
+  pausedAt?: number
   paceHits: number
+  /** Everyone's total at the last glass check, and its place in the log; the next one counts from there. */
+  glasses?: { seq: number; sips: Record<string, number> }
   counters: Record<string, number>
   cooldowns: Record<string, number>
   /** Detections already counted, by rule, target and place; missing before auto-detect. */
@@ -103,16 +114,22 @@ export type Action =
   | { type: 'link'; link: Link | null }
   /** Start a meeting without a rule, change what it is about, vote in it, or end it. */
   | { type: 'meet' }
-  | { type: 'propose'; about: string; sips: number }
-  | { type: 'vote'; yes: boolean; id: number }
+  /** Ask the team to stop the clock, or to start it again if it is stopped. */
+  | { type: 'pause' }
+  | { type: 'propose'; about: string; sips?: number; by?: number }
+  | { type: 'vote'; yes: boolean; id: number; about?: string; sips?: number }
   | { type: 'adjourn' }
   | { type: 'finish' }
   /** The sender has drunk what they owed. */
   | { type: 'done'; seq?: number }
   | { type: 'wait'; seq: number }
+  /** The sender drinks one they had set aside. */
+  | { type: 'resume'; seq: number }
   | { type: 'options'; options: GameOptions }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }
+  /** Host only: fixes a player's strength, or with null gives them back their own choice. */
+  | { type: 'strength'; playerId: string; modifier: number | null }
   | { type: 'ruleset'; ruleset: Ruleset }
   | { type: 'reset' }
   /** Share a Spotify Jam link with the room, or null to stop sharing it. */

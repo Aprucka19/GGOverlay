@@ -50,6 +50,12 @@ export function openRound(
   return [...rounds, { seq, until, drinkers, done: [] }].slice(-MAX_ROUNDS)
 }
 
+/** The sender's Done: one penalty, or everything they are drinking now. What they set aside is still owed. */
+export function doneDrinking(rounds: Round[], id: string, seq?: number): Round[] {
+  if (seq !== undefined) return finishDrinking(rounds, [id], seq)
+  return rounds.filter((r) => r.drinkers.includes(id) && active(r, id)).reduce((all, r) => finishDrinking(all, [id], r.seq), rounds)
+}
+
 /** Marks these players as finished, in one round or in all of them. Returns the same list when nothing changed. */
 export function finishDrinking(rounds: Round[], ids: string[], seq?: number): Round[] {
   let changed = false
@@ -67,6 +73,17 @@ export function finishDrinking(rounds: Round[], ids: string[], seq?: number): Ro
 export function deferDrinking(rounds: Round[], id: string, seq: number): Round[] {
   const found = rounds.find((r) => r.seq === seq && r.drinkers.includes(id) && active(r, id))
   return found ? rounds.map((r) => (r === found ? { ...r, later: [...(r.later ?? []), id] } : r)) : rounds
+}
+
+/**
+ * Takes one back up, with fresh time to drink it. It becomes a round of its own, so that those who
+ * finished theirs long ago do not get their cameras back.
+ */
+export function resumeDrinking(rounds: Round[], id: string, seq: number, now: number, sips: number, options: GameOptions = DEFAULT_OPTIONS): Round[] {
+  const found = rounds.find((r) => r.seq === seq && r.later?.includes(id) && r.drinkers.includes(id) && !r.done.includes(id))
+  if (!found) return rounds
+  const rest = rounds.map((r) => (r === found ? { ...r, drinkers: r.drinkers.filter((d) => d !== id) } : r))
+  return openRound(open(rest), seq, now, { [id]: sips }, options)
 }
 
 export function removeDrinker(rounds: Round[], id: string): Round[] {

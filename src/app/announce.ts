@@ -9,7 +9,8 @@ import { useApp, useNewEvents } from './controller'
 export function useAnnouncements(log: GameEvent[] | undefined, onNew: (e: GameEvent) => void, keep = 3) {
   const [showing, setShowing] = useState<number[]>([])
   const clock = useRef(0)
-  const ms = useApp().settings.popupSeconds * 1000
+  const { settings, meId } = useApp()
+  const ms = settings.popupSeconds * 1000
   const dismiss = (seq: number) => setShowing((all) => all.filter((x) => x !== seq))
   const clear = () => setShowing([])
   useNewEvents(log, (e) => {
@@ -18,6 +19,6 @@ export function useAnnouncements(log: GameEvent[] | undefined, onNew: (e: GameEv
     clock.current = window.setTimeout(clear, ms)
     onNew(e)
   })
-  const events = (log ?? []).filter((e) => showing.includes(e.seq) && !e.undone)
+  const events = (log ?? []).filter((e) => showing.includes(e.seq) && !e.undone && e.kind !== 'meeting' && e.by !== meId)
   return { events, dismiss, clear }
 }

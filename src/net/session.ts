@@ -1,4 +1,4 @@
-import { apply, newGame, tick, upsertPlayer } from '../core/engine'
+import { apply, newGame, tick, setProfile } from '../core/engine'
 import { cleanJam } from '../core/jam'
 import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Action, GameState, Ruleset } from '../core/types'
@@ -110,7 +110,7 @@ export function createSession(opts: SessionOptions) {
     } else {
       snap = { game: newGame(opts.host.ruleset, now()), epoch: 1, rev: 0, hostDevice: device, online: [], done: [] }
     }
-    snap = { ...snap, game: upsertPlayer(snap.game, profile.id, profile.name, profile.modifier) }
+    snap = { ...snap, game: setProfile(snap.game, profile.id, profile.name, profile.modifier, now()) }
   }
 
   const lastSound = new Map<string, number>()
@@ -228,7 +228,7 @@ export function createSession(opts: SessionOptions) {
     if (isHost) {
       if (msg.t === 'hello') {
         lastSeen.set(msg.player.id, now())
-        publish(upsertPlayer(snap!.game, msg.player.id, msg.player.name, msg.player.modifier))
+        publish(setProfile(snap!.game, msg.player.id, msg.player.name, msg.player.modifier, now()))
       } else if (msg.t === 'ping') {
         lastSeen.set(msg.playerId, now())
         beat()
@@ -236,7 +236,8 @@ export function createSession(opts: SessionOptions) {
         lastSeen.set(msg.playerId, now())
         // A repeat means our reply was lost: answer again without applying twice.
         if (snap!.done.includes(msg.id)) send({ t: 'state', snap: snap! })
-        else publish(apply(snap!.game, msg.playerId, msg.action, now(), online()), msg.id)
+        // Only the host may fix someone's strength, and the host does not send it.
+        else publish(msg.action.type === 'strength' ? snap!.game : apply(snap!.game, msg.playerId, msg.action, now(), online()), msg.id)
       } else if (msg.t === 'state' && outranks(msg.snap)) {
         // Someone else took over while we were away.
         isHost = false

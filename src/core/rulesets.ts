@@ -43,7 +43,6 @@ function sanitizeRule(raw: any, index: number, game: string): Rule | null {
     message: message || fallback,
     sips: int(raw.sips ?? raw.PunishmentQuantity, 1, 200, 1),
     ...(event && { event }),
-    ...(type === 'meeting' && raw.unanimous === true && { unanimous: true }),
   }
 }
 
@@ -75,7 +74,7 @@ export function sanitizeRuleset(raw: unknown, fallbackName = 'Imported rules'): 
     author: text(obj.author, 40),
     description: text(obj.description, 240),
     ...(game && { game }),
-    pace: Number(minutes) > 0 && Number(sips) > 0 ? { minutes: int(minutes, 1, 240, 30), sips: int(sips, 1, 200, 20) } : null,
+    pace: Number(minutes) > 0 && Number(sips) > 0 ? { minutes: int(minutes, 1, 240, 30), sips: int(sips, 1, 200, 20), ...(obj.pace?.glass === true && { glass: true }) } : null,
     rules,
   }
 }

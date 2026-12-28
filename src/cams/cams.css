@@ -18,3 +18,8 @@
 .cam-handle:hover { background: var(--accent); }
 .cam-resize { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; cursor: ew-resize; touch-action: none; border: solid var(--accent); border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
 .cams.sample { cursor: move; touch-action: none; }
+/* Offered in my own tile while cameras are off; above Done, wherever the tile puts that. */
+.nocam { flex-direction: column; gap: 4px; }
+.nocam i { font-style: normal; line-height: 1; }
+.cams li .nocam .camera-on, .meeting .bottles .nocam .camera-on { position: static; width: auto; min-height: 0; padding: 4px 10px; font-size: .85rem; border: 2px solid var(--line); border-radius: 8px; }
+.cams.column li .nocam:has(.camera-on) { justify-content: flex-start; padding-top: 8px; font-size: 1.6rem; }

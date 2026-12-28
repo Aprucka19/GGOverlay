@@ -81,7 +81,6 @@ function createMinecraftSource({ dirs, emit, status = () => {}, identity = () =>
       fallen = { by: event.by, timer: setTimeout(() => settle(false), placeMs) }
     } else if (!mine) return
     else if (event.type === 'place') settle(event.nether)
-    else if (event.type === 'alone') emit({ type: 'nether-alone', who: 'me', at: at() })
     else if (event.type === 'advancement') {
       emit({ type: 'first-advancement', who: 'me', at: event.title })
       if (event.title === 'Free the End') emit({ type: 'dragon-down', who: 'all', at: 'dragon' })

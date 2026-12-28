@@ -27,7 +27,7 @@ Reply with ONE json code block and nothing else, in exactly this shape:
 \`\`\`
 
 Format rules:
-- "type" is one of: "one" (a chosen player drinks), "others" (everyone except the chosen player), "all" (everyone), "meeting" (nobody drinks yet: the team votes on whether the chosen player drinks "sips"; add "unanimous": true if everyone must agree), "pace" (when tapped, anyone who has drunk less than "sips" per time it has been tapped catches up).
+- "type" is one of: "one" (a chosen player drinks), "others" (everyone except the chosen player), "all" (everyone), "meeting" (nobody drinks yet: the team votes on whether the chosen player drinks "sips", and all of them must agree), "pace" (when tapped, anyone who has drunk less than "sips" per time it has been tapped catches up).
 - "trigger" is the button label: what happened, at most 120 characters.
 - "message" is the announcement, at most 200 characters. Write {player} for the chosen player (in "pace" rules, the person catching up) and {drink} for the amount; the app fills both in. Do not use {player} in "all" rules.
 - "sips" is a whole number from 1 to 200.

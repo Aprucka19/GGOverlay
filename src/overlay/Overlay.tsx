@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { describeSips, drinksFromSips, headline } from '../core/format'
+import { WaitingList } from '../app/Waiting'
+import { describeSips, drinksFromSips, headline, logLine, reason } from '../core/format'
 import { useAnnouncements } from '../app/announce'
 import type { GameEvent, Rule } from '../core/types'
 import { isAutomatic } from '../core/integrations'
@@ -107,14 +108,14 @@ export function Overlay() {
   const waiting = lined.filter((d) => d.later).map((d) => d.e)
   // With the drink check off there are no rounds, so my own penalties are news like the rest.
   const checking = snap?.game.options?.drinkCheck !== false
-  const others = events.filter((e) => !checking || !e.sips[app.meId]).reverse()
+  const others = events.filter((e) => !checking || !(app.meId in e.sips)).reverse()
   const cards = [...now, ...others].sort((a, b) => b.seq - a.seq)
   const sum = (list: GameEvent[]) => list.reduce((total, e) => total + (e.sips[app.meId] ?? 0), 0)
   const answers = (e: GameEvent) =>
-    checking && e.sips[app.meId] ? (
+    checking && app.meId in e.sips ? (
       <>
         <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
-        <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>
+        {e.kind !== 'glass' && <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>}
       </>
     ) : (
       <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
@@ -197,7 +198,7 @@ export function Overlay() {
     <>
       {waiting.length > 0 && (
         <button class={`later-count ${side === 'waiting' ? 'primary' : ''}`} data-direct aria-label={`${describeSips(sum(waiting))} waiting`} title={`${describeSips(sum(waiting))} waiting`} aria-expanded={side === 'waiting'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'waiting' ? '' : 'waiting')}>
-          ⏳ {sum(waiting)}
+          ⏳ {sum(waiting) || ''}
         </button>
       )}
       <button class={side === 'sounds' ? 'primary' : ''} data-direct aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
@@ -287,6 +288,7 @@ export function Overlay() {
             <div class="row">
               <button onClick={() => act({ type: 'finish' })}>🏁 Finish drink</button>
               {meets(snap.game.ruleset) && !snap.game.meeting && <button onClick={() => act({ type: 'meet' })}>🔔 Meeting</button>}
+              {snap.game.ruleset.pace && !snap.game.meeting && <button onClick={() => act({ type: 'pause' })}>{snap.game.pausedAt === undefined ? '⏸ Pause' : '▶️ Resume clock'}</button>}
               <button onClick={startArranging}>✥ Arrange</button>
               <button class="primary" onClick={() => go('locked')}>Lock</button>
               <button onClick={() => desktop?.setOverlay(false)}>Hide overlay</button>
@@ -294,7 +296,7 @@ export function Overlay() {
             <ul class="recent">
               {recent.map((e) => (
                 <li key={e.seq} class={e.undone ? 'undone' : ''}>
-                  <span>{e.message}</span>
+                  <span>{logLine(e, snap!.game.players)}</span>
                   {undoable(e) && <button onClick={() => undo(e.seq)}>Undo</button>}
                 </li>
               ))}
@@ -325,15 +327,8 @@ export function Overlay() {
             <SpotifyPanel />
           ) : (
             <>
-              <p class="prompt">{waiting.length ? `${describeSips(sum(waiting))} waiting` : 'Nothing waiting'}</p>
-              <ul class="waiting">
-                {waiting.map((e) => (
-                  <li key={e.seq}>
-                    <span>{e.message}</span>
-                    <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
-                  </li>
-                ))}
-              </ul>
+              <p class="prompt">{waiting.length > 1 ? `Waiting: ${describeSips(sum(waiting))}` : waiting.length ? 'Waiting' : 'Nothing waiting'}</p>
+              <WaitingList onResume={() => setSide('')} />
             </>
           )}
         </div>
@@ -359,22 +354,22 @@ export function Overlay() {
 
       <Popups arranging={arranging} spot={spot.news ?? DEFAULT_NEWS} area={area} many={cards.length > 1} move={(news) => arrange({ news })}>
         {cards.length === 0 ? null : cards.length === 1 ? (
-          <div key={cards[0].seq} class={cards[0].sips[app.meId] ? 'mine' : 'other'} style={{ zoom: s.popupScale }} data-hit>
+          <div key={cards[0].seq} class={app.meId in cards[0].sips ? 'mine' : 'other'} style={{ zoom: s.popupScale }} data-hit>
             <strong>{headline(cards[0], snap!.game.players, app.meId)}</strong>
-            <span>{cards[0].message}</span>
+            <span>{reason(cards[0], app.meId)}</span>
             <p class="row">{answers(cards[0])}</p>
           </div>
         ) : (
           // Several stack up, newest first, each answered on its own. Undo lives in the opened panel.
           <div key="many" class="several" style={{ zoom: s.popupScale }}>
             <p class="tally" data-hit>
-              {now.length ? `You owe ${describeSips(sum(now))}` : `${others.length} penalties`}
+              {sum(now) ? `You owe ${describeSips(sum(now))}` : `${others.length} new`}
             </p>
             <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
               {cards.map((e) => (
-                <li key={e.seq} class={e.sips[app.meId] ? 'mine' : 'other'}>
+                <li key={e.seq} class={app.meId in e.sips ? 'mine' : 'other'}>
                   <strong>{headline(e, snap!.game.players, app.meId)}</strong>
-                  <span>{e.message}</span>
+                  <span>{reason(e, app.meId)}</span>
                   <p class="row">{answers(e)}</p>
                 </li>
               ))}

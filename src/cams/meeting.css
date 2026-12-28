@@ -17,3 +17,11 @@
 .meeting .stamp.nay { color: #b3261e; }
 .meeting .motion { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 1.2rem; }
 .meeting .row { justify-content: center; }
+.meeting .punishment { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 1rem; }
+/* Bigger over the game: tiles as large as fit, in as square a grid as the players make. */
+.meeting.roomy.floating { --wide: 74vw; --tall: 84vh; top: 4vh; width: auto; max-width: 98vw; max-height: 92vh; }
+.meeting.roomy.floating[data-size='3'] { --wide: 95vw; --tall: 97vh; top: 1vh; max-height: 98vh; }
+.meeting.roomy .bottles { justify-content: center; grid-template-columns: repeat(var(--cols), min((var(--wide) - 40px) / var(--cols) - 12px, ((var(--tall) - 380px) / var(--rows) - 60px) * 4 / 3)); }
+.meeting.roomy .bottles button { font-size: 1.2rem; }
+.meeting.small.floating header { flex-wrap: wrap; justify-content: center; gap: 4px; }
+.meeting.small.floating h2 { font-size: 1.4rem; }

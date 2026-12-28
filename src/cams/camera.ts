@@ -4,6 +4,9 @@ import type { Settings } from '../app/store'
 
 export const VIDEO = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }
 
+/** A meeting can fill the screen, so its picture is sharper. */
+export const MEETING_VIDEO = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20, max: 24 } }
+
 /** getUserMedia, once the system has agreed. A refusal reads the same as the browser's own. */
 export async function openCamera() {
   if (desktop && !(await desktop.cameraAccess())) throw new DOMException('refused', 'NotAllowedError')

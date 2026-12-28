@@ -39,6 +39,8 @@ const ANNOUNCE_MS = 4000
 const GATHER_MS = 2500
 const ANSWER_MS = 15_000
 export const MAX_BITRATE = 200_000
+/** In a meeting, where the pictures are larger. */
+export const MEETING_BITRATE = 600_000
 
 const gathered = (pc: RTCPeerConnection) =>
   new Promise<void>((resolve) => {
@@ -55,6 +57,7 @@ export function createMesh(opts: MeshOptions) {
   const me = crypto.randomUUID()
   const links = new Map<string, Link>()
   let track: MediaStreamTrack | null = null
+  let bitrate = MAX_BITRATE
   let closed = false
 
   const post = (signal: Signal) => !closed && opts.send(signal)
@@ -75,7 +78,7 @@ export function createMesh(opts: MeshOptions) {
     if (!track) return
     const params = link.sender.getParameters()
     if (!params.encodings?.length) return
-    params.encodings[0].maxBitrate = MAX_BITRATE
+    params.encodings[0].maxBitrate = bitrate
     await link.sender.setParameters(params).catch(() => {})
   }
 
@@ -153,6 +156,11 @@ export function createMesh(opts: MeshOptions) {
   return {
     handle: (signal: unknown) => handle(signal as Signal).catch((e) => console.warn('camera link', e)),
     /** Start sending this camera, or stop with null. */
+    setBitrate(next: number) {
+      if (next === bitrate) return
+      bitrate = next
+      for (const link of links.values()) void attach(link)
+    },
     setTrack(next: MediaStreamTrack | null) {
       if (next === track) return
       track = next

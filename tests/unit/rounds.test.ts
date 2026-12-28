@@ -41,6 +41,31 @@ describe('pending drinks', () => {
     expect(up(act(game(), 'a', { type: 'trigger', ruleId: 'others', targetId: 'b' }))).toEqual({ a: true, c: true, d: true })
   })
 
+  it('resuming a drink tells everyone, and brings back nobody who already finished', () => {
+    let g = act(game(), 'a', { type: 'trigger', ruleId: 'all' })
+    const seq = g.seq
+    g = act(g, 'b', { type: 'wait', seq })
+    for (const id of ['a', 'c', 'd']) g = act(g, id, { type: 'done' })
+    expect(drinking(g.rounds!).size).toBe(0)
+    expect(act(g, 'a', { type: 'resume', seq })).toBe(g) // not theirs to resume
+    const before = g.players.map((p) => p.sips)
+    g = act(g, 'b', { type: 'resume', seq }, 500_000)
+    expect([...drinking(g.rounds!)]).toEqual([['b', true]])
+    expect(g.rounds![0].until).toBeGreaterThan(500_000)
+    expect(g.players.map((p) => p.sips)).toEqual(before) // nobody is charged again
+    expect(g.log.at(-1)).toMatchObject({ kind: 'resume', by: 'b', sips: {} })
+    expect(act(g, 'b', { type: 'resume', seq })).toBe(g)
+    expect(act(g, 'b', { type: 'done', seq }).rounds).toEqual([])
+  })
+
+  it('Done leaves what was set aside still waiting', () => {
+    let g = one(all(game()), 'b')
+    const [toast, death] = g.rounds!.map((r) => r.seq)
+    g = act(act(g, 'b', { type: 'wait', seq: death }), 'b', { type: 'done' })
+    expect(g.rounds!.find((r) => r.seq === toast)!.done).toEqual(['b'])
+    expect(g.rounds!.find((r) => r.seq === death)!.done).toEqual([])
+  })
+
   it('one Done covers everything owed, but a later drink needs another', () => {
     let g = one(all(game()), 'b')
     g = act(g, 'b', { type: 'done' })

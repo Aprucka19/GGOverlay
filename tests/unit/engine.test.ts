@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { apply, newGame, tick, upsertPlayer } from '../../src/core/engine'
-import { describeSips } from '../../src/core/format'
+import { describeSips, headline, logLine, reason } from '../../src/core/format'
 import { sanitizeRuleset } from '../../src/core/rulesets'
 import { decodeRuleset, encodeRuleset } from '../../src/core/share'
 import { AI_PROMPT } from '../../src/app/aiPrompt'
@@ -114,6 +114,17 @@ describe('rulesets', () => {
     expect(r.rules.map((x) => x.type)).toEqual(['one', 'others', 'all', 'pace'])
     expect((await importText(`Sure: ${block.slice(7, -3)} Enjoy.`)).rules).toHaveLength(4)
     await expect(importText('```json\n{ "rules": [, }\n```')).rejects.toThrow('formatting mistake')
+  })
+
+  it('says the amount once: in the headline, and in the history only if the message leaves it out', () => {
+    const players = [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bo' }]
+    const event = { seq: 1, at: 0, kind: 'rule' as const, message: 'Ann died.', sips: { a: 20 } as Record<string, number> }
+    expect([headline(event, players, 'b'), reason(event, 'b')]).toEqual(['Ann drinks a full drink', 'Ann died.'])
+    expect(logLine(event, players)).toBe('Ann died. Ann drinks a full drink.')
+    expect(logLine({ ...event, message: 'Ann died and drinks a full drink' }, players)).toBe('Ann died and drinks a full drink')
+    expect(logLine({ ...event, message: 'A toast!', sips: { a: 1, b: 2 } }, players)).toBe('A toast! Ann: 1 sip, Bo: 2 sips.')
+    const back = { ...event, kind: 'resume' as const, by: 'a', reason: 'Ann died.', message: 'Ann is resuming a full drink.', sips: {} }
+    expect([headline(back, players, 'b'), reason(back, 'b'), logLine(back, players)]).toEqual(['Ann is resuming a full drink', 'Ann died.', 'Ann is resuming a full drink.'])
   })
 
   it('words large penalties as drinks', () => {

@@ -55,7 +55,6 @@ export const INTEGRATIONS: Integration[] = [
       { id: 'nether-death', label: 'A player dies in the Nether', otherwise: 'death', note: 'Needs the Winecraft server add-on', like: /\b(dies|death)\b.*nether/i },
       { id: 'murder', label: 'A player kills another player', like: /murder|kills? (a|another) (player|teammate)/i },
       { id: 'first-advancement', label: 'A player is first to an advancement', once: true, like: /achievement|advancement/i },
-      { id: 'nether-alone', label: 'A player goes to the Nether without the team', note: 'Needs the Winecraft server add-on', like: /nether (alone|without)/i },
       { id: 'dragon-down', label: 'The Ender Dragon is defeated', table: true, once: true, like: /dragon/i },
     ],
   },

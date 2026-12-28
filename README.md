@@ -64,7 +64,7 @@ by default. On a Mac, 🎵 on an awake overlay controls your Spotify app. Detail
 ## Rulesets
 
 Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡, for games the app can
-watch; currently Slay the Spire 2). You can make and adjust either kind. Support for another game
+watch; currently Slay the Spire 2 and Minecraft: Java Edition). You can make and adjust either kind. Support for another game
 comes with a new release. See [automatic triggering](docs/auto-triggers.md).
 
 - **Make** one in the app (Rulesets → New).

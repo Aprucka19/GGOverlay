@@ -45,6 +45,29 @@ describe('session', () => {
     vi.useRealTimers()
   })
 
+  it('a strength the host sets holds until handed back, and everyone is told', async () => {
+    const host = join('Ann', { ruleset: rules })
+    await run()
+    const guest = join('Bo')
+    await run()
+    const told = () => guest.view().snap!.game.log.at(-1)!.message
+    guest.act({ type: 'profile', name: 'Bo', modifier: 0.5 })
+    await run()
+    expect(told()).toBe('Bo set their drinking strength to ½×, from 1×.')
+    host.act({ type: 'strength', playerId: 'Bo', modifier: 2 })
+    await run()
+    expect(told()).toBe("Ann set Bo's drinking strength to 2×, from ½×.")
+    // Bo cannot set anyone's, and Bo's device repeating its own choice changes nothing.
+    guest.act({ type: 'strength', playerId: 'Ann', modifier: 2 })
+    guest.act({ type: 'profile', name: 'Bob', modifier: 0.75 })
+    await run(5000)
+    expect(host.view().snap!.game.players.map((p) => [p.name, p.modifier])).toEqual([['Ann', 1], ['Bob', 2]])
+    host.act({ type: 'strength', playerId: 'Bo', modifier: null })
+    await run(5000)
+    expect(host.view().snap!.game.players.find((p) => p.id === 'Bo')).toMatchObject({ modifier: 0.75 })
+    expect(told()).toBe('Bob chooses their own drinking strength again: ¾×.')
+  })
+
   it('syncs a guest with the host', async () => {
     const host = join('Ann', { ruleset: rules })
     await run()

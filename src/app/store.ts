@@ -76,6 +76,8 @@ export interface Settings {
   /** Camera tile width in pixels, and the strip's opacity in the overlay. */
   camSize: number
   camOpacity: number
+  /** How much of the screen a meeting takes over the game: 0 tucked in a corner, 3 all of it. */
+  meetingSize: number
   /** Announcements: seconds on screen, and their size in the overlay. */
   popupSeconds: number
   popupScale: number
@@ -106,6 +108,7 @@ export const defaults: Settings = {
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
   camSize: 212,
   camOpacity: 1,
+  meetingSize: 1,
   popupSeconds: 10,
   popupScale: 1,
   skipSeconds: 15,
@@ -121,6 +124,7 @@ export const loadSettings = (): Settings => {
 export const LIMITS = {
   camSize: [96, 320, 4],
   camOpacity: [0.3, 1, 0.05],
+  meetingSize: [0, 3, 1],
   popupSeconds: [3, 30, 1],
   popupScale: [0.5, 1.6, 0.05],
   skipSeconds: [5, 60, 5],
@@ -132,8 +136,8 @@ export const saveHistory = (h: History) => write('history', h)
 
 /** Sizes and positions of everything on the overlay back to how they shipped. */
 export const resetLayout = (s: Settings): Settings => {
-  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale } = defaults
-  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale }
+  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, meetingSize, popupScale } = defaults
+  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, meetingSize, popupScale }
 }
 
 /** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */

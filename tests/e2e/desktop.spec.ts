@@ -195,7 +195,9 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await expect(overlay.locator('.splash > div')).toHaveCount(1)
   // What is waiting sits up by the overlay itself, not in the middle of the game.
   await overlay.locator('.panel.topbar').getByRole('button', { name: '1 sip waiting' }).click()
-  await overlay.locator('.panel.side .waiting').getByRole('button', { name: 'Done' }).click()
+  await overlay.locator('.panel.side .waiting').getByRole('button', { name: 'Resume' }).click()
+  await expect(cards).toHaveCount(2)
+  await expect(overlay.locator('.panel.side')).toHaveCount(0)
   await expect(overlay.locator('.later-count:visible')).toHaveCount(0)
   await expect(overlay.locator('.recent').getByRole('button', { name: 'Undo' }).first()).toBeVisible()
   // Drink videos are a column down the left edge, clear of the opened panel.

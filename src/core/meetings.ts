@@ -14,9 +14,9 @@ export interface Meeting {
   reason: string
   /** Who the vote is about; missing until someone is named. */
   about?: string
+  /** Instead of a punishment, the vote is on stopping the clock or starting it again. */
+  clock?: 'pause' | 'resume'
   sips: number
-  /** Everyone but the accused has to agree, not just most of them. */
-  unanimous: boolean
   votes: Record<string, boolean>
   startedAt: number
 }
@@ -25,17 +25,14 @@ export interface Meeting {
 export const MEETING_MAX_MS = 15 * 60_000
 export const MEETING_SIPS = 10
 
-/** Who gets a vote: everyone here except the accused. */
+/** Who gets a vote: everyone here except the accused, if there is one. */
 export const voters = (meeting: Meeting, online: string[]) => online.filter((id) => id !== meeting.about)
 
-/** true or false once the vote cannot go the other way, otherwise null. */
+/** Everyone has to agree: true once they all have, false while anyone is against, otherwise null. */
 export function verdict(meeting: Meeting, online: string[]): boolean | null {
-  if (!meeting.about) return null
+  if (!meeting.about && !meeting.clock) return null
   const jury = voters(meeting, online)
   if (!jury.length) return null
-  const yes = jury.filter((id) => meeting.votes[id] === true).length
-  const no = jury.filter((id) => meeting.votes[id] === false).length
-  const needed = meeting.unanimous ? jury.length : Math.floor(jury.length / 2) + 1
-  if (yes >= needed) return true
-  return no > jury.length - needed ? false : null
+  if (jury.some((id) => meeting.votes[id] === false)) return false
+  return jury.every((id) => meeting.votes[id]) || null
 }

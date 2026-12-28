@@ -5,16 +5,15 @@
   "author": "Alex Prucka",
   "description": "Minecraft survival with wine. Deaths, murders and first achievements call themselves; the team meets over the rest.",
   "game": "minecraft",
-  "pace": { "minutes": 30, "sips": 20 },
+  "pace": { "minutes": 30, "sips": 20, "glass": true },
   "rules": [
-    { "id": "death", "type": "one", "trigger": "Dies", "message": "{player} died. Finish {drink}, instantly.", "sips": 20, "event": "death" },
-    { "id": "murder", "type": "one", "trigger": "Murders a teammate", "message": "{player} is a murderer. Finish {drink}.", "sips": 20, "event": "murder" },
-    { "id": "nether", "type": "one", "trigger": "Dies in the Nether", "message": "{player} died in the Nether. Drink {drink}.", "sips": 10, "event": "nether-death" },
-    { "id": "first", "type": "others", "trigger": "First to an achievement", "message": "{player} got there first. Teammates take {drink}.", "sips": 1, "event": "first-advancement" },
-    { "id": "alone", "type": "meeting", "trigger": "Goes to the Nether without the team", "message": "{player} went to the Nether alone.", "sips": 10, "event": "nether-alone" },
+    { "id": "death", "type": "one", "trigger": "Dies", "message": "{player} died.", "sips": 20, "event": "death" },
+    { "id": "murder", "type": "one", "trigger": "Murders a teammate", "message": "{player} is a murderer.", "sips": 20, "event": "murder" },
+    { "id": "nether", "type": "one", "trigger": "Dies in the Nether", "message": "{player} died in the Nether.", "sips": 10, "event": "nether-death" },
+    { "id": "first", "type": "others", "trigger": "First to an achievement", "message": "{player} got there first.", "sips": 1, "event": "first-advancement" },
     { "id": "slacker", "type": "meeting", "trigger": "Is slacking", "message": "{player} is accused of slacking.", "sips": 10 },
-    { "id": "sober", "type": "meeting", "trigger": "Is the most sober", "message": "Is {player} the most sober? Everyone must agree.", "sips": 10, "unanimous": true },
-    { "id": "toast", "type": "all", "trigger": "A toast!", "message": "A toast to the team! Everyone drinks {drink}.", "sips": 1 },
-    { "id": "cheat", "type": "one", "trigger": "Cheats on the server", "message": "{player} cheated. Death by drinking: {drink}.", "sips": 20 }
+    { "id": "sober", "type": "meeting", "trigger": "Is the most sober", "message": "Is {player} the most sober?", "sips": 10 },
+    { "id": "toast", "type": "all", "trigger": "A toast!", "message": "A toast to the team!", "sips": 1 },
+    { "id": "cheat", "type": "meeting", "trigger": "Cheats on the server", "message": "{player} is accused of cheating.", "sips": 20 }
   ]
 }

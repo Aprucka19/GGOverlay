@@ -1,4 +1,5 @@
 import { OpenSettings } from '../app/OpenSettings'
+import { logLine } from '../core/format'
 import { useState } from 'preact/hooks'
 import { act, type AppState } from '../app/controller'
 import { playerColor } from '../app/screens/Board'
@@ -100,7 +101,7 @@ export function Connections({ app }: { app: AppState }) {
           <ul class="plain fired">
             {fired.map((e) => (
               <li class="row" key={e.seq}>
-                <span class="grow">{e.undone ? <s>{e.message}</s> : e.message}</span>
+                <span class="grow">{e.undone ? <s>{logLine(e, players)}</s> : logLine(e, players)}</span>
                 {!e.undone && <button onClick={() => act({ type: 'undo', seq: e.seq })}>Undo</button>}
               </li>
             ))}

@@ -94,6 +94,12 @@ export function Editor({ draft, done }: { draft: Draft; done: () => void }) {
             <label class="grow">Sips due<input type="number" min="1" max="200" value={set.pace.sips} onInput={(e) => change({ pace: { ...set.pace!, sips: Number(e.currentTarget.value) } })} /></label>
           </div>
         )}
+        {set.pace && (
+          <label class="check">
+            <input type="checkbox" checked={!!set.pace.glass} onChange={(e) => change({ pace: { minutes: set.pace!.minutes, sips: set.pace!.sips, ...(e.currentTarget.checked && { glass: true }) } })} />
+            Everyone finishes their glass and shows it empty
+          </label>
+        )}
       </section>
 
       {set.rules.map((r, i) => (
@@ -122,12 +128,6 @@ export function Editor({ draft, done }: { draft: Draft; done: () => void }) {
                 })}
               </select>
             </label>
-            {r.type === 'meeting' && (
-              <label class="check">
-                <input type="checkbox" checked={!!r.unanimous} onChange={(e) => rule(i, { unanimous: e.currentTarget.checked || undefined })} />
-                Everyone must agree
-              </label>
-            )}
             <label>{r.type === 'meeting' ? 'Sips to vote on' : 'Sips'}<input class="short" type="number" min="1" max="200" value={r.sips} onInput={(e) => rule(i, { sips: Number(e.currentTarget.value) })} /></label>
           </div>
           <label>

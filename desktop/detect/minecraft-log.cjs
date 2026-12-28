@@ -10,12 +10,11 @@
  *   { type: 'death', player, by? }     by: what the message blames, as written (a mob or a player)
  *   { type: 'place', player, nether }  from the Winecraft server add-on, just after a death
  *   { type: 'advancement', player, title }
- *   { type: 'alone', player }          from the add-on
  */
 const CHAT = /\]: (?:\[System\] )?\[CHAT\] (.*)$/
 const USER = /\]: Setting user: (\w{1,16})\s*$/
 const ADVANCEMENT = /^(\w{1,16}) has (?:made the advancement|reached the goal|completed the challenge) \[(.+)\]$/
-const ADDON = /^\[Winecraft\] (\w{1,16}) (died in the Nether|died outside the Nether|went to the Nether without the team)$/
+const ADDON = /^\[Winecraft\] (\w{1,16}) (died in the Nether|died outside the Nether)$/
 /** How every death message in 26.4 starts, after the player's name. */
 const DEATH =
   /^(\w{1,16}) ((?:blew up|burned to death|didn't want to live|died|discovered the floor|drowned|experienced kinetic energy|fell (?:from|off|out|too|while)|froze to death|hit the ground|left the confines|starved to death|suffocated in|tried to swim in lava|walked into|was (?:blown up|burned|burnt|doomed to fall|fireballed|frozen|impaled|killed|obliterated|poked|pricked|pummeled|roasted|shot|skewered|slain|smashed|speared|squashed|squished|struck|stung)|went (?:off with a bang|up in flames)|withered away)\b.*)$/
@@ -39,10 +38,7 @@ function createParser() {
     if (!chat) return []
     const text = chat[1].replace(/§./g, '').trim()
     let m
-    if ((m = ADDON.exec(text))) {
-      if (m[2].startsWith('went')) return [{ type: 'alone', player: m[1] }]
-      return [{ type: 'place', player: m[1], nether: m[2] === 'died in the Nether' }]
-    }
+    if ((m = ADDON.exec(text))) return [{ type: 'place', player: m[1], nether: m[2] === 'died in the Nether' }]
     if ((m = ADVANCEMENT.exec(text))) return [{ type: 'advancement', player: m[1], title: m[2] }]
     if ((m = DEATH.exec(text))) {
       const by = BY.exec(m[2])

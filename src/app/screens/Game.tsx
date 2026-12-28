@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
-import { describeSips, headline } from '../../core/format'
+import { useWaiting, WaitingList } from '../Waiting'
+import { describeSips, headline, logLine, reason } from '../../core/format'
 import { useAnnouncements } from '../announce'
 import { meets } from '../../core/meetings'
 import { encodeRuleset } from '../../core/share'
@@ -15,7 +16,7 @@ import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
 import { ConnectionsStrip } from '../../detect/Connections'
 import { JamBox } from '../../spotify/Jam'
-import { Modifier } from './Modifier'
+import { Modifier, Strengths } from './Modifier'
 import { SettingsScreen } from '../../settings/SettingsScreen'
 import { Soundboard } from './Soundboard'
 
@@ -70,10 +71,11 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
 
   const { events, dismiss } = useAnnouncements(snap?.game.log, (event) => {
     if (app.settings.sound && event.kind !== 'finish') chime()
-    if (event.sips[app.meId] && event.kind !== 'finish') buzz()
+    if (app.meId in event.sips && event.kind !== 'finish') buzz()
   })
+  const waiting = useWaiting()
   // My own penalty takes over the screen; everyone else's is a banner.
-  const alert = events.filter((e) => e.sips[app.meId] && e.kind !== 'finish').at(-1)
+  const alert = events.filter((e) => app.meId in e.sips && e.kind !== 'finish').at(-1)
 
   const s = status(app)
   const me = snap?.game.players.find((p) => p.id === app.meId)
@@ -117,9 +119,16 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
             </div>
           )}
           <Board app={app} />
+          {waiting.length > 0 && (
+            <section class="card" aria-label="Drinks waiting">
+              <h3>⏳ Drinks waiting</h3>
+              <WaitingList />
+            </section>
+          )}
           <div class="row actions">
             <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>
             {meets(snap.game.ruleset) && !snap.game.meeting && <button onClick={() => act({ type: 'meet' })}>🔔 Meeting</button>}
+            {snap.game.ruleset.pace && !snap.game.meeting && <button onClick={() => act({ type: 'pause' })}>{snap.game.pausedAt === undefined ? '⏸ Pause' : '▶️ Resume clock'}</button>}
             <button onClick={() => setSheet('sounds')}>🔊 Sounds</button>
             <button onClick={() => setSheet('jam')}>🎵 Jam</button>
             <button onClick={() => setSheet('me')}>👤 Me</button>
@@ -130,7 +139,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           <ul class="log">
             {[...snap.game.log].reverse().map((e) => (
               <li key={e.seq} class={e.undone ? 'undone' : ''}>
-                <span>{e.message}</span>
+                <span>{logLine(e, snap.game.players)}</span>
                 {!e.undone && Object.keys(e.sips).length > 0 && (
                   <button class="ghost" onClick={() => act({ type: 'undo', seq: e.seq })}>Undo</button>
                 )}
@@ -145,13 +154,14 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
         </div>
       )}
 
-      {!alert && events.length > 0 && (
+      {/* These would cover the top of a meeting. */}
+      {!alert && !snap?.game.meeting && events.length > 0 && (
         <div class="announce">
           {events.map((e) => (
             <div key={e.seq} class="toast" role="alert">
               <span class="grow">
                 <strong>{headline(e, snap!.game.players, app.meId)}</strong>
-                {e.message}
+                {reason(e, app.meId)}
               </span>
               {Object.keys(e.sips).length > 0 && <button onClick={() => (act({ type: 'undo', seq: e.seq }), dismiss(e.seq))}>Undo</button>}
               <button class="ghost" aria-label="Dismiss" onClick={() => dismiss(e.seq)}>✕</button>
@@ -161,9 +171,9 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
       )}
       {alert && (
         <button class="alert" onClick={() => dismiss(alert.seq)}>
-          <span>You drink</span>
-          <strong>{describeSips(alert.sips[app.meId])}</strong>
-          <span>{alert.message}</span>
+          {alert.kind !== 'glass' && <span>You drink</span>}
+          <strong>{alert.kind === 'glass' ? headline(alert, snap!.game.players, app.meId) : describeSips(alert.sips[app.meId])}</strong>
+          <span>{reason(alert, app.meId)}</span>
           <small>Tap to dismiss</small>
         </button>
       )}
@@ -194,7 +204,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           <JamBox />
         </Sheet>
       )}
-      {sheet === 'me' && me && <MeSheet name={me.name} modifier={me.modifier} close={() => setSheet('')} />}
+      {sheet === 'me' && me && <MeSheet name={me.name} modifier={me.modifier} own={me.own} close={() => setSheet('')} />}
       {sheet === 'rules' && snap && (
         <Sheet title="Rules" onClose={() => setSheet('')}>
           <div class="row">
@@ -220,6 +230,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
               </label>
               <button onClick={library}>Get more rulesets</button>
               <button onClick={() => (act({ type: 'reset' }), setSheet(''))}>Reset all counts</button>
+              <Strengths app={app} />
               <h3>Remove players who have left</h3>
               <ul class="plain">
                 {snap.game.players.filter((p) => !snap.online.includes(p.id)).map((p) => (
@@ -265,15 +276,15 @@ function ShareRules({ app }: { app: AppState }) {
   return <CopyButton text={link} label="Copy share link" />
 }
 
-function MeSheet({ name, modifier, close }: { name: string; modifier: number; close: () => void }) {
-  const [draft, setDraft] = useState({ name, modifier })
+function MeSheet({ name, modifier, own, close }: { name: string; modifier: number; own?: number; close: () => void }) {
+  const [draft, setDraft] = useState({ name, modifier: own ?? modifier })
   return (
     <Sheet title="Me" onClose={close}>
       <label>
         Name
         <input value={draft.name} maxLength={24} onInput={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
       </label>
-      <Modifier value={draft.modifier} onChange={(m) => setDraft({ ...draft, modifier: m })} />
+      <Modifier locked={own !== undefined} value={own === undefined ? draft.modifier : modifier} onChange={(m) => setDraft({ ...draft, modifier: m })} />
       <button class="primary" disabled={!draft.name.trim()} onClick={() => (act({ type: 'profile', ...draft, name: draft.name.trim() || loadProfile().name }), close())}>
         Save
       </button>

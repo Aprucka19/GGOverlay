@@ -177,8 +177,8 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .splash .stack li .row { grid-column: 2; grid-row: 1 / 3; flex-wrap: nowrap; }
 .splash .stack button, .splash .tally button { pointer-events: auto; }
 .splash .stack[data-direct] { pointer-events: auto; }
-.panel .waiting { display: flex; flex-direction: column; gap: 6px; }
-.panel .waiting li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.waiting:is(ul) { display: flex; flex-direction: column; gap: 6px; }
+.waiting:is(ul) li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .later-count { white-space: nowrap; }
 /* The opened panel keeps the history, where anything can still be undone. */
 .panel .recent { max-height: 11rem; overflow-y: auto; }

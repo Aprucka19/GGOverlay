@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { clock, describeSips, drinksFromSips } from '../../core/format'
+import { clock, describeSips, drinksFromSips, played } from '../../core/format'
 import { isAutomatic } from '../../core/integrations'
 import type { Rule, RuleType } from '../../core/types'
 import type { AppState } from '../controller'
@@ -90,13 +90,15 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
 export function Timer({ app }: { app: AppState }) {
   const game = app.view?.snap?.game
   if (!game) return null
-  const elapsed = Date.now() - game.startedAt
+  const elapsed = played(game, Date.now())
   const pace = game.ruleset.pace
   const next = pace ? pace.minutes * 60_000 - (elapsed % (pace.minutes * 60_000)) : 0
   return (
     <span class="timer">
+      {game.pausedAt !== undefined && <span title="On a break">⏸ </span>}
       {clock(elapsed)}
-      {pace && <small> · pace check in {clock(next)}</small>}
+      {game.pausedAt !== undefined && <small> · on a break</small>}
+      {pace && <small> · {pace.glass ? 'empty glasses' : 'pace check'} in {clock(next)}</small>}
     </span>
   )
 }

@@ -32,9 +32,14 @@
 .theme-minecraft button { color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 9px 4px 8px 5px / 5px 8px 4px 9px; box-shadow: none; }
 .theme-minecraft button:hover:not(:disabled) { background: #fff; border-color: var(--dragon); }
 .theme-minecraft button.primary, .theme-minecraft button.armed, .theme-minecraft button.picked { background: var(--creeper); color: #fff; }
+.theme-minecraft button.primary:hover:not(:disabled), .theme-minecraft button.armed:hover:not(:disabled), .theme-minecraft button.picked:hover:not(:disabled) { background: #0b8f63; border-color: var(--ink); }
 .theme-minecraft button.primary small, .theme-minecraft button.armed small, .theme-minecraft button.picked small { color: inherit; }
 .theme-minecraft button.ghost { background: transparent; border-color: transparent; text-decoration: underline; }
 .theme-minecraft input, .theme-minecraft select { color: var(--ink); background: #fff; border-color: var(--ink); }
+
+/* The Arrange bar sits over the game like the rest, on kraft. */
+.theme-minecraft .arrange-bar { background: var(--kraft); color: var(--ink); border: 3px solid var(--ink); }
+.theme-minecraft .zone { color: #fff; }
 
 /* Notices are torn from the same notebook. Mine is underlined in blood, like "Death" in the book. */
 .theme-minecraft .splash > div:not(.several), .theme-minecraft .splash .stack li { background: repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px); }

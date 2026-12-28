@@ -10,6 +10,7 @@ import { BLOCKED } from './camera'
 import { DEFAULT_VIDEOS, dragSpot, type Rect, type Spot } from '../overlay/layout'
 import { usePlaced } from '../overlay/usePlaced'
 import { MeetingRoom } from './MeetingRoom'
+import { NoCamera } from './NoCamera'
 import { useDrinkVideo } from './useDrinkVideo'
 import { Video } from './Video'
 import './cams.css'
@@ -38,8 +39,10 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
   const game = app.view?.snap?.game
   const rounds = game?.rounds ?? []
   const tiles = drinking(rounds)
-  const latest = rounds.at(-1)?.seq ?? 0
-  const [hidden, setHidden] = useState(0)
+  // Resuming an old penalty opens a new round for it, which hiding the old one must not hide.
+  const last = rounds.at(-1)
+  const latest = last ? `${last.seq}:${last.until}` : ''
+  const [hidden, setHidden] = useState('')
   const { peers, camera, problem } = useDrinkVideo(tiles.has(app.meId) || !!game?.meeting)
   const grip = useGrip()
   const placed = usePlaced<HTMLElement>(spot, area)
@@ -90,7 +93,7 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
                 const waiting = tiles.get(p.id)
                 return (
                   <li key={p.id} data-player={p.name} class={waiting ? 'waiting' : 'done'}>
-                    {stream ? <Video stream={stream} mirror={mine} /> : <div class="nocam" aria-hidden="true">🍺</div>}
+                    {stream ? <Video stream={stream} mirror={mine} /> : <NoCamera mine={mine} icon="🍺" />}
                     <span>
                       {p.name} <small>{waiting ? (owes(p.id) ? describeSips(owes(p.id)) : 'drinking…') : '✓ done'}</small>
                     </span>

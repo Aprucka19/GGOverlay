@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { sendSignal, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
 import { connectRoom, onSignal, sendToRoom } from './bridge'
-import { cameraProblem, openCamera } from './camera'
-import { createMesh, type Mesh, type Peer } from './mesh'
+import { cameraProblem, MEETING_VIDEO, openCamera, VIDEO } from './camera'
+import { createMesh, MAX_BITRATE, MEETING_BITRATE, type Mesh, type Peer } from './mesh'
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 if (!isOverlay) connectRoom(sendSignal)
@@ -78,6 +78,13 @@ export function useDrinkVideo(inRound: boolean) {
       setCamera(null)
     }
   }, [wantCamera, mesh])
+
+  const meeting = !!game?.meeting
+  useEffect(() => {
+    mesh?.setBitrate(meeting ? MEETING_BITRATE : MAX_BITRATE)
+    // A camera that cannot do it carries on as it was.
+    void camera?.getVideoTracks()[0]?.applyConstraints(meeting ? MEETING_VIDEO : VIDEO).catch(() => {})
+  }, [meeting, mesh, camera])
 
   return { peers: mesh?.peers() ?? new Map<string, Peer>(), camera, problem }
 }
