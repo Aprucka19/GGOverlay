@@ -14,7 +14,7 @@ export interface Rule {
 }
 
 import type { Jam } from './jam'
-import type { Round } from './rounds'
+import type { GameOptions, Round } from './rounds'
 
 export interface Ruleset {
   format: 'ggoverlay/ruleset'
@@ -79,6 +79,7 @@ export interface GameState {
   rounds?: Round[]
   /** The Spotify Jam shared with the room. */
   jam?: Jam
+  options?: GameOptions
   log: GameEvent[]
   seq: number
 }
@@ -92,6 +93,7 @@ export type Action =
   /** The sender has drunk what they owed. */
   | { type: 'done'; seq?: number }
   | { type: 'wait'; seq: number }
+  | { type: 'options'; options: GameOptions }
   | { type: 'undo'; seq: number }
   | { type: 'remove'; playerId: string }
   | { type: 'ruleset'; ruleset: Ruleset }

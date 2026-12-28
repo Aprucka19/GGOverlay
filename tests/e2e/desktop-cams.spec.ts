@@ -1,5 +1,5 @@
 import { RELAY_URL } from './ports'
-import { _electron, expect, test } from '@playwright/test'
+import { _electron, expect, test, type Page } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,12 @@ const launch = () =>
     env: { ...process.env, GG_ALLOW_MULTIPLE: '1' },
   })
 
+async function setCameras(page: Page, mode: string) {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Drink cameras').selectOption(mode)
+  await page.getByRole('button', { name: 'Close' }).click()
+}
+
 test('the overlay carries the video, and a phone or friend sees it', async ({ browser }) => {
   const app = await launch()
   const errors: string[] = []
@@ -22,7 +28,7 @@ test('the overlay carries the video, and a phone or friend sees it', async ({ br
   await main.reload()
   await main.getByLabel('Your name').fill('Desk')
   await main.getByRole('button', { name: 'Host game' }).click()
-  await main.getByLabel('Drink cameras').selectOption('share')
+  await setCameras(main, 'share')
   const code = (await main.locator('.code-chip').innerText()).slice(0, 9).replace('-', '')
 
   const friend = await (await browser.newContext({ permissions: ['camera'] })).newPage()
@@ -30,7 +36,7 @@ test('the overlay carries the video, and a phone or friend sees it', async ({ br
   await friend.goto(`/?profile=friend&relays=${RELAY_URL}#join=${code}`)
   await friend.getByLabel('Your name').fill('Fran')
   await friend.getByRole('button', { name: 'Join' }).click()
-  await friend.getByLabel('Drink cameras').selectOption('share')
+  await setCameras(friend, 'share')
 
   const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
   overlay.on('pageerror', (e) => errors.push(e.message))
@@ -136,6 +142,7 @@ test('a blocked camera offers the settings page that fixes it', async () => {
   })
   await main.getByLabel('Your name').fill('Bea')
   await main.getByRole('button', { name: 'Host game' }).click()
+  await main.getByRole('button', { name: 'Settings' }).click()
   await main.getByLabel('Drink cameras').selectOption('share')
   await expect(main.getByText('Camera blocked')).toBeVisible()
   await main.getByRole('button', { name: 'Open camera settings' }).click()

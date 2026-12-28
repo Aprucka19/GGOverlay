@@ -21,6 +21,8 @@ export interface Desktop {
   openJam(url: string): Promise<boolean>
   /** The Jam link on the clipboard, if that is what is there. */
   jamFromClipboard(): Promise<string | null>
+  /** Unlock the overlay in arrange mode, with samples to drag and resize. */
+  arrangeOverlay(): void
   currentUpdate(): Promise<Update | null>
   applyUpdate(): void
   onUpdate(cb: (update: Update | null) => void): () => void
@@ -31,7 +33,7 @@ export interface Desktop {
   onOverlayShown(cb: (shown: boolean) => void): () => void
   /** The global "I have drunk it" hotkey. Only the main window gets it. */
   onDoneKey(cb: () => void): () => void
-  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover' | 'away') => void): () => void
+  onCommand(cb: (cmd: 'interactive' | 'passive' | 'palette' | 'hover' | 'away' | 'arrange') => void): () => void
 }
 
 export const desktop: Desktop | undefined = (globalThis as any).ggDesktop

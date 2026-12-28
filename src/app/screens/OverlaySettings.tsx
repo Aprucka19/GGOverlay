@@ -1,6 +1,8 @@
 import { desktop } from '../desktop'
 import type { Settings } from '../store'
 
+const ACCENTS = ['#ffb020', '#4fc3f7', '#7ee787', '#ff6b9d', '#c792ea', '#ff5d5d']
+
 /** `strip`: this game rests as a top strip, so the corner choices do not apply. */
 export function OverlaySettings({ settings: s, change, strip }: { settings: Settings; change: (p: Partial<Settings>) => void; strip?: boolean }) {
   const mod = desktop?.platform === 'darwin' ? '⌘⇧' : 'Ctrl+Shift+'
@@ -29,24 +31,28 @@ export function OverlaySettings({ settings: s, change, strip }: { settings: Sett
         Accent colour
         <input type="color" value={s.accent} onInput={(e) => change({ accent: e.currentTarget.value })} />
       </label>
+      {/* The system colour picker would open behind the overlay, so it offers these there. */}
+      <div class="swatches" role="group" aria-label="Accent colours">
+        {ACCENTS.map((c) => (
+          <button key={c} aria-label={`Accent ${c}`} aria-pressed={s.accent === c} style={{ background: c }} onClick={() => change({ accent: c })} />
+        ))}
+      </div>
       {!strip && (
       <label class="check">
         <input type="checkbox" checked={s.compact} onChange={(e) => change({ compact: e.currentTarget.checked })} /> Scores only when locked
       </label>
       )}
       <label class="check">
-        <input type="checkbox" checked={s.sound} onChange={(e) => change({ sound: e.currentTarget.checked })} /> Sound when I drink
-      </label>
-      <label class="check">
         <input type="checkbox" checked={s.wiggle} onChange={(e) => change({ wiggle: e.currentTarget.checked })} /> Wiggle the mouse over the overlay to use it
       </label>
       <p class="muted">
-        Wiggle over the panel, click what you need, then move away and it goes back to sleep. Games that
-        lock the cursor (most shooters) need the keys instead.
+        Wiggle over the panel or cameras to wake the overlay, then click, drag and resize; ✥ Arrange and ⚙️ are there
+        too. Move away and it goes back to sleep.
       </p>
       <p class="muted">
-        In game: <kbd>{mod}K</kbd> quick rules, <kbd>{mod}G</kbd> unlock to click and drag, <kbd>{mod}H</kbd> hide.
-        Run your game in borderless or windowed mode; exclusive fullscreen covers all overlays.
+        Games that lock the cursor (most shooters) stop the wiggle: use the keys (<kbd>{mod}K</kbd> quick rules,{' '}
+        <kbd>{mod}G</kbd> unlock, <kbd>{mod}H</kbd> hide), the tray menu or this window. Run your game in borderless or
+        windowed mode; exclusive fullscreen covers all overlays.
       </p>
     </div>
   )

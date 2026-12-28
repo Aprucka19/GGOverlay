@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      # The camera test has a friend join from a plain browser.
+      - run: npx playwright install chromium
       - run: npm run build
       - run: npx playwright test desktop
       - run: npx electron-builder --win --publish never

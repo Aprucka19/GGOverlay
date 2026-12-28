@@ -109,6 +109,8 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
     await first.mouse.down()
     await first.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 5 })
     await first.mouse.up()
+    // The new place is saved by the main window and sent back; no hand drags again that fast.
+    await first.waitForTimeout(250)
   }
   // However low it is put, the panel stays on screen so the corner can be reached.
   const screenHeight = await first.evaluate(() => innerHeight)
@@ -212,9 +214,10 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await command('interactive')
 
   await overlay.getByRole('button', { name: /Settings & connections/ }).click()
-  await overlay.getByRole('button', { name: /Overlay$/ }).click()
-  await overlay.getByRole('button', { name: 'Arrange on screen' }).click()
-  const videos = overlay.locator('.standin[data-piece="videos"]')
+  const dialog = overlay.getByRole('dialog', { name: 'GGOverlay settings' })
+  await dialog.getByRole('button', { name: '⚙️ Settings' }).click()
+  await dialog.getByRole('button', { name: /Arrange on screen/ }).click()
+  const videos = overlay.locator('.cams')
   const before = (await videos.boundingBox())!
   await overlay.mouse.move(before.x + 30, before.y + 30)
   await overlay.mouse.down()
@@ -225,8 +228,26 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/arrange.png` })
   const saved = await overlay.evaluate(() => JSON.parse(localStorage.getItem('gg.me.settings')!).layouts.sts2.videos)
   expect(saved.x).toBeGreaterThan(0.1)
-  await overlay.getByRole('toolbar').getByRole('button', { name: 'Done' }).click()
-  await expect(videos).toHaveCount(0)
+  expect(saved.x).toBeLessThan(0.5)
+
+  // The strip itself moves and widens the same way, and the toolbar takes the last change back.
+  const drag = async (selector: string, dx: number, dy: number) => {
+    const b = (await overlay.locator(selector).boundingBox())!
+    await overlay.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await overlay.mouse.down()
+    await overlay.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 5 })
+    await overlay.mouse.up()
+  }
+  const was = (await strip.boundingBox())!
+  await drag('.panel.strip .handle', -100, 40)
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.x - was.x)).toBe(-100)
+  await drag('.panel.strip .resize', 30, 0)
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.width - was.width)).toBe(60)
+  const toolbar = overlay.getByRole('toolbar')
+  await toolbar.getByRole('button', { name: /Undo/ }).click()
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.width - was.width)).toBe(0)
+  await toolbar.getByRole('button', { name: 'Done' }).click()
+  await expect(toolbar).toHaveCount(0)
   await app.close()
 })
 

@@ -1,8 +1,10 @@
+import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { newId, sanitizeRuleset } from '../core/rulesets'
 import type { Layouts } from '../overlay/layout'
 import type { Ruleset } from '../core/types'
 import { DEFAULT_RELAYS } from '../net/relay'
 import type { Profile, Snapshot } from '../net/session'
+import { NO_HISTORY, type History } from '../settings/history'
 
 const params = new URLSearchParams(location.search)
 /** `?profile=x` keeps separate data, to try several players in one browser. */
@@ -71,6 +73,16 @@ export interface Settings {
   cameras: 'off' | 'watch' | 'share'
   /** STUN and TURN servers for the cameras. */
   ice: RTCIceServer[]
+  /** Camera tile width in pixels, and the strip's opacity in the overlay. */
+  camSize: number
+  camOpacity: number
+  /** Announcements: seconds on screen, and their size in the overlay. */
+  popupSeconds: number
+  popupScale: number
+  /** How far the Spotify skip buttons jump. */
+  skipSeconds: number
+  /** The game rules to start with when this device hosts. */
+  game: GameOptions
   relays: string[]
   /** Extra ruleset sources: URLs of an index.json or GitHub repositories. */
   sources: string[]
@@ -92,6 +104,12 @@ export const defaults: Settings = {
   wiggle: true,
   cameras: 'off',
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
+  camSize: 212,
+  camOpacity: 1,
+  popupSeconds: 10,
+  popupScale: 1,
+  skipSeconds: 15,
+  game: DEFAULT_OPTIONS,
   relays: DEFAULT_RELAYS,
   sources: [],
 }
@@ -99,6 +117,27 @@ export const loadSettings = (): Settings => {
   const s = { ...defaults, ...read<Partial<Settings>>('settings', {}) }
   return relayOverride ? { ...s, relays: relayOverride } : s
 }
+/** Smallest, largest and step of each adjustable number. */
+export const LIMITS = {
+  camSize: [96, 320, 4],
+  camOpacity: [0.3, 1, 0.05],
+  popupSeconds: [3, 30, 1],
+  popupScale: [0.5, 1.6, 0.05],
+  skipSeconds: [5, 60, 5],
+  soundboard: [0, 1, 0.05],
+} as const
+
+export const loadHistory = () => read<History>('history', NO_HISTORY)
+export const saveHistory = (h: History) => write('history', h)
+
+/** Sizes and positions of everything on the overlay back to how they shipped. */
+export const resetLayout = (s: Settings): Settings => {
+  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale } = defaults
+  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, popupScale }
+}
+
+/** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */
+export const resetSettings = ({ cameras, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, game, relays, sources, ice })
 export const saveSettings = (s: Settings) => write('settings', s)
 
 export interface LastRoom {

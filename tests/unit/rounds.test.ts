@@ -90,3 +90,20 @@ describe('pending drinks', () => {
     expect(up(act(game(), 'a', { type: 'finish' }))).toEqual({})
   })
 })
+
+describe("the host's drink rules", () => {
+  const set = (drinkCheck: boolean, waitSeconds: number) => (g: GameState) => act(g, 'a', { type: 'options', options: { drinkCheck, waitSeconds } })
+
+  it('uses a chosen wait, within limits', () => {
+    expect(all(set(true, 30)(game())).rounds![0].until).toBe(31_000)
+    expect(set(true, 5)(game()).options!.waitSeconds).toBe(15)
+    expect(set(true, 9999)(game()).options!.waitSeconds).toBe(600)
+    expect(set(true, NaN)(game()).options!.waitSeconds).toBe(0)
+  })
+
+  it('opens no rounds when turned off, and closes the running ones', () => {
+    const off = set(false, 0)(all(game()))
+    expect(off.rounds).toEqual([])
+    expect(all(set(false, 0)(game())).rounds ?? []).toEqual([])
+  })
+})

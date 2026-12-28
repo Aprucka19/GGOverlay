@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import type { GameOptions } from '../core/rounds'
 import type { Action, GameEvent, Ruleset } from '../core/types'
 import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
@@ -6,7 +7,8 @@ import { desktop } from './desktop'
 import { receiveSignal } from '../cams/bridge'
 import { getClip, playClip, saveClip } from '../sounds/clips'
 import { createSession, type Session, type SessionView } from '../net/session'
-import { loadLastRoom, loadProfile, loadSettings, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
+import { record, undo } from '../settings/history'
+import { loadHistory, loadLastRoom, loadProfile, loadSettings, saveHistory, saveLastRoom, saveProfile, saveSettings, type Settings } from './store'
 
 /** What any window needs to draw the game. The overlay window receives it from the main window. */
 export interface AppState {
@@ -14,16 +16,19 @@ export interface AppState {
   meId: string
   view: SessionView | null
   settings: Settings
+  /** There is a settings change to take back. */
+  canUndo: boolean
 }
 
 type Message =
   | { to: 'overlay'; state: AppState }
-  | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true; sound?: string }
+  | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true; sound?: string; undo?: true }
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 const channel = new BroadcastChannel('ggoverlay-' + (new URLSearchParams(location.search).get('profile') ?? 'me'))
 
-let state: AppState = { code: '', meId: loadProfile().id, view: null, settings: loadSettings() }
+let history = loadHistory()
+let state: AppState = { code: '', meId: loadProfile().id, view: null, settings: loadSettings(), canUndo: history.steps.length > 0 }
 let session: Session | null = null
 const listeners = new Set<(s: AppState) => void>()
 
@@ -42,6 +47,7 @@ channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.settings) updateSettings(data.settings)
     if (data.hello) set({})
     if (data.sound) void playSound(data.sound)
+    if (data.undo) undoSettings()
   }
 }
 if (isOverlay) channel.postMessage({ to: 'main', hello: true } satisfies Message)
@@ -62,6 +68,12 @@ export function act(action: Action) {
   session?.act(action)
 }
 
+/** Host only: change this game's rules, and remember them for the next one. */
+export function setGameOptions(options: GameOptions) {
+  updateSettings({ game: options })
+  act({ type: 'options', options })
+}
+
 export async function playSound(id: string) {
   if (isOverlay) return channel.postMessage({ to: 'main', sound: id } satisfies Message)
   const clip = await getClip(id)
@@ -70,9 +82,22 @@ export async function playSound(id: string) {
 
 export function updateSettings(patch: Partial<Settings>) {
   if (isOverlay) return channel.postMessage({ to: 'main', settings: patch } satisfies Message)
-  const settings = { ...state.settings, ...patch }
+  history = record(history, state.settings, patch, Date.now())
+  commit({ ...state.settings, ...patch })
+}
+
+export function undoSettings() {
+  if (isOverlay) return channel.postMessage({ to: 'main', undo: true } satisfies Message)
+  const step = undo(history, state.settings)
+  if (!step) return
+  history = step.history
+  commit(step.settings)
+}
+
+function commit(settings: Settings) {
   saveSettings(settings)
-  set({ settings })
+  saveHistory(history)
+  set({ settings, canUndo: history.steps.length > 0 })
 }
 
 async function start(code: string, host: Parameters<typeof createSession>[0]['host']) {
@@ -104,7 +129,10 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
   set({ view: session.view() })
 }
 
-export const hostGame = (ruleset: Ruleset) => start(newRoomCode(), { ruleset })
+export async function hostGame(ruleset: Ruleset) {
+  await start(newRoomCode(), { ruleset })
+  act({ type: 'options', options: state.settings.game })
+}
 export const joinGame = (code: string) => start(code, undefined)
 export function resumeGame() {
   const room = loadLastRoom()

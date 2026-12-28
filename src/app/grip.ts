@@ -1,0 +1,48 @@
+import { useEffect, useRef } from 'preact/hooks'
+
+export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+
+// The overlay must keep the mouse while anything on it is being dragged.
+let held = 0
+const listeners = new Set<() => void>()
+export const anyDrag = () => held > 0
+export function onDragChange(listener: () => void) {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+function hold(by: 1 | -1) {
+  held += by
+  listeners.forEach((l) => l())
+}
+
+/** Pointer handlers for drag handles. `begin` gets the handle, captures the starting values and returns what a movement does. */
+export function useGrip() {
+  const drag = useRef<((dx: number, dy: number) => void) | null>(null)
+  const from = useRef({ x: 0, y: 0 })
+  const end = () => {
+    if (!drag.current) return
+    drag.current = null
+    hold(-1)
+  }
+  // What is being dragged can vanish mid-drag, such as the cameras when a round ends.
+  useEffect(() => end, [])
+  return (begin: (handle: HTMLElement) => (dx: number, dy: number) => void) => ({
+    onPointerDown(e: PointerEvent) {
+      // A whole box can be a handle; the buttons on it stay buttons.
+      if ((e.target as HTMLElement).closest('button')) return
+      // No text selection or drag-and-drop: macOS switches desktops when one nears the screen edge.
+      e.preventDefault()
+      e.stopPropagation()
+      end()
+      const el = e.currentTarget as HTMLElement
+      el.setPointerCapture(e.pointerId)
+      from.current = { x: e.clientX, y: e.clientY }
+      drag.current = begin(el)
+      hold(1)
+    },
+    onPointerMove: (e: PointerEvent) => drag.current?.(e.clientX - from.current.x, e.clientY - from.current.y),
+    onPointerUp: end,
+    onPointerCancel: end,
+    onLostPointerCapture: end,
+  })
+}

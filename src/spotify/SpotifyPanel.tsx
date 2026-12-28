@@ -1,13 +1,12 @@
 import { OpenSettings } from '../app/OpenSettings'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { clock } from '../core/format'
 import { useApp } from '../app/controller'
+import { clock } from '../core/format'
 import { spotify, type NowPlaying } from './api'
 import { JamBox } from './Jam'
 import './spotify.css'
 
 const POLL_MS = 1500
-const SKIP_MS = 15_000
 
 /** The music box: this computer's Spotify where it can be controlled, and the room's Jam. */
 export function SpotifyPanel() {
@@ -24,6 +23,7 @@ function Player() {
   const jam = useApp().view?.snap?.game.jam
   const [now, setNow] = useState<NowPlaying | null>(null)
   const sliding = useRef(false)
+  const skip = useApp().settings.skipSeconds
 
   useEffect(() => {
     let over = false
@@ -73,11 +73,11 @@ function Player() {
       </p>
       <div class="controls">
         <button aria-label="Previous track" onClick={() => void send('previous')}>⏮</button>
-        <button aria-label="Back 15 seconds" onClick={() => void send('seek', now.positionMs - SKIP_MS)}>−15</button>
+        <button aria-label={`Back ${skip} seconds`} onClick={() => void send('seek', now.positionMs - skip * 1000)}>−{skip}</button>
         <button class="primary" aria-label={now.status === 'playing' ? 'Pause' : 'Play'} onClick={() => void send('playpause')}>
           {now.status === 'playing' ? '⏸' : '▶'}
         </button>
-        <button aria-label="Forward 15 seconds" onClick={() => void send('seek', now.positionMs + SKIP_MS)}>+15</button>
+        <button aria-label={`Forward ${skip} seconds`} onClick={() => void send('seek', now.positionMs + skip * 1000)}>+{skip}</button>
         <button aria-label="Next track" onClick={() => void send('next')}>⏭</button>
       </div>
       <label>

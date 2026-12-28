@@ -2,7 +2,7 @@ import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from '
 import { describeSips, fillMessage } from './format'
 import { jamLink } from './jam'
 import { cleanName, sanitizeRuleset } from './rulesets'
-import { deferDrinking, expireRounds, finishDrinking, openRound, removeDrinker } from './rounds'
+import { deferDrinking, expireRounds, finishDrinking, openRound, removeDrinker, sanitizeOptions } from './rounds'
 
 export const SIPS_PER_DRINK = 20
 export const COOLDOWN_MS = 10_000
@@ -41,7 +41,7 @@ function record(state: GameState, now: number, event: Omit<GameEvent, 'seq' | 'a
   const seq = state.seq + 1
   const players = state.players.map((p) => (event.sips[p.id] ? { ...p, sips: p.sips + event.sips[p.id] } : p))
   const drinks = event.kind === 'rule' || event.kind === 'pace'
-  const rounds = drinks ? openRound(state.rounds ?? [], seq, now, event.sips) : state.rounds
+  const rounds = drinks ? openRound(state.rounds ?? [], seq, now, event.sips, state.options) : state.rounds
   return { ...state, seq, players, rounds, log: [...state.log, { ...event, seq, at: now }].slice(-LOG_LIMIT) }
 }
 
@@ -130,6 +130,10 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
         message: `${me.name} finished their drink (${describeSips(sips)}).`,
         sips: { [me.id]: sips },
       })
+    }
+    case 'options': {
+      const options = sanitizeOptions(action.options)
+      return { ...state, options, rounds: options.drinkCheck ? state.rounds : [] }
     }
     case 'done': {
       const rounds = finishDrinking(state.rounds ?? [], [actorId], action.seq)

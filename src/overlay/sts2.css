@@ -39,7 +39,7 @@
 .panel > .body[hidden] { display: none; }
 
 /* Drink notices: a parchment banner with notched ends over a slate plate. */
-.theme-sts2 .splash > div { background: linear-gradient(var(--slate), var(--slate-deep)); border: 2px solid var(--edge); border-radius: 6px; color: #f3ead2; box-shadow: 0 8px 30px rgb(0 0 0 / .65); padding-top: 0; }
+.theme-sts2 .splash > div:not(.several) { background: linear-gradient(var(--slate), var(--slate-deep)); border: 2px solid var(--edge); border-radius: 6px; color: #f3ead2; box-shadow: 0 8px 30px rgb(0 0 0 / .65); padding-top: 0; }
 .theme-sts2 .splash strong { display: block; margin: -14px -46px 6px; padding: 4px 56px; background: linear-gradient(#efe1bb, #cdb67f); color: var(--ink); font-variant: small-caps; letter-spacing: .03em; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 50%, 100% 100%, 0 100%, 18px 50%); }
 .theme-sts2 .splash .mine { border-color: var(--blood); box-shadow: 0 0 26px rgb(184 58 50 / .75); }
 .theme-sts2 .splash .mine strong { background: linear-gradient(#d0564a, #8f2a24); color: #fff3dc; }

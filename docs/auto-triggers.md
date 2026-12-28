@@ -38,7 +38,8 @@ from the overlay's settings button. What fired is listed there with Undo.
 
 `src/overlay/layout.ts` holds a design per game; a manual ruleset keeps the player's own corner
 panel. Each arrangement is saved per computer under its own key, so changing one game's leaves the
-others alone. **Settings → Overlay → Arrange on screen** drags the pieces and can reset them.
+others alone. **✥ Arrange**, on the awake overlay or in Settings, drags and resizes the real pieces
+(samples stand in when there is nothing to show), with Undo and Reset.
 
 For Slay the Spire 2 (measured on a 16:9 combat screen):
 

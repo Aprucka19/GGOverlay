@@ -143,3 +143,13 @@ export const spotAt = (left: number, top: number, area: Rect): Spot => ({
   x: Math.min(1, Math.max(0, (left - area.x) / area.width)),
   y: Math.min(1, Math.max(-area.y / area.height, (top - area.y) / area.height)),
 })
+
+/** Where the videos and announcements start out when nothing has been chosen. */
+export const DEFAULT_VIDEOS: Spot = { x: 0.5, y: 0.72 }
+export const DEFAULT_NEWS: Spot = { x: 0.5, y: 0.16 }
+
+/** A drag that moves a box, held by its centre and top, to a new spot. */
+export function dragSpot(box: HTMLElement, area: Rect, save: (spot: Spot) => void) {
+  const { left, top, width } = box.getBoundingClientRect()
+  return (dx: number, dy: number) => save(spotAt(left + width / 2 + dx, top + dy, area))
+}

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   quit: () => ipcRenderer.send('app:quit'),
   openJam: (url) => ipcRenderer.invoke('jam:open', url),
   jamFromClipboard: () => ipcRenderer.invoke('jam:clipboard'),
+  arrangeOverlay: () => ipcRenderer.send('overlay:arrange'),
   currentUpdate: () => ipcRenderer.invoke('update:current'),
   applyUpdate: () => ipcRenderer.send('update:apply'),
   onUpdate(callback) {

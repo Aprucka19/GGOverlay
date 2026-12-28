@@ -136,18 +136,25 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .panel button { min-height: 34px; padding: 4px 10px; }
 .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
 .clips button { width: 100%; text-align: left; }
-.panel.side { width: 320px; }
+.panel.side { width: 320px; overflow: auto; z-index: 5; }
 .panel.control { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 82vh; padding: 14px; z-index: 2; }
 .panel.control .body { gap: 10px; }
 .panel.control .tabs button { padding: 4px 6px; white-space: nowrap; }
 .panel.control summary { min-height: 34px; }
 .center-text { text-align: center; }
+/* The settings window sits above any drink notice. */
+.hud .panel.control { z-index: 6; }
+
+.panel header { flex-wrap: wrap; }
+.panel header button { padding: 4px 8px; }
+.splash > .sample { animation: none; position: relative; pointer-events: auto; cursor: move; touch-action: none; }
+.popup-resize { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; border: solid var(--accent); border-width: 0 4px 4px 0; border-bottom-right-radius: 18px; }
 .panel.side .clips { grid-template-columns: 1fr 1fr; }
 .palette { display: flex; flex-direction: column; gap: 4px; }
 .palette:not(.hud) button { width: 100%; text-align: left; }
 .recent li { display: flex; gap: 6px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 3px 0; font-size: .85rem; }
 .recent li.undone span { text-decoration: line-through; color: var(--muted); }
-.splash { position: absolute; left: 0; right: 0; top: 16%; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; text-align: center; }
+.splash { position: absolute; width: max-content; max-width: 96vw; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; text-align: center; }
 .splash > div { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(720px, 86vw); padding: 12px 26px; background: rgb(14 16 22 / .88); border: 2px solid var(--accent); border-radius: 18px; font-size: 1.4rem; animation: rise .25s ease-out; }
 .splash strong { font-size: 2.6rem; line-height: 1.1; color: var(--accent); }
 .splash .mine strong { font-size: 4rem; }
@@ -156,12 +163,10 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .kind { color: var(--accent); font-size: .85rem; }
 
-/* Arranging the overlay: stand-ins to drag, and the parts of the game to keep clear. */
+/* Arranging the overlay: the parts of the game to keep clear, and the toolbar. */
 .arrange .zone { position: absolute; border: 1px dashed var(--muted); background: rgb(255 93 93 / .08); color: var(--muted); font-size: .8rem; padding: 2px 6px; pointer-events: none; overflow: hidden; }
-.arrange .standin { position: absolute; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: 14px; background: rgb(14 16 22 / .85); cursor: move; touch-action: none; font-weight: 700; z-index: 3; }
 .arrange-bar { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: 94vw; padding: 8px 12px; background: rgb(14 16 22 / .95); border: 1px solid var(--accent); border-radius: 14px; z-index: 4; }
-/* Real videos and notices would sit on top of the stand-ins being dragged. */
-.hud.arranging .splash, .hud.arranging .cams { visibility: hidden; }
+.splash > div.several { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: none; padding: 0; background: none; border: 0; box-shadow: none; }
 .splash .tally { display: flex; align-items: center; gap: 14px; padding: 4px 16px; background: rgb(14 16 22 / .92); border: 1px solid var(--accent); border-radius: 12px; font-weight: 700; }
 .splash .stack { display: flex; flex-direction: column; gap: 6px; width: min(520px, 90vw); max-height: var(--room, 50vh); overflow-y: auto; overscroll-behavior: contain; }
 /* Cards keep their height and the list scrolls, rather than squashing them all to fit. */
