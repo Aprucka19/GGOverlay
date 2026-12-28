@@ -1,3 +1,4 @@
+import { RELAY_URL } from './ports'
 import { _electron, expect, test } from '@playwright/test'
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,11 +20,11 @@ test('rules fire from the game log once turned on, and can be undone', async () 
     env: { ...process.env, GG_ALLOW_MULTIPLE: '1', HOME: home, GG_DETECT_RUNNING: '1' },
   })
   const main = await app.firstWindow()
-  await main.evaluate(() => {
-    localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] }))
+  await main.evaluate((url) => {
+    localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] }))
     const rules = [{ id: 'r3', type: 'one', trigger: 'Uses a potion', message: '{player} had a potion.', sips: 1, event: 'potion' }]
     localStorage.setItem('gg.me.library', JSON.stringify([{ id: 'spire', ruleset: { name: 'Spire', game: 'sts2', rules } }]))
-  })
+  }, RELAY_URL)
   await main.reload()
   await main.getByLabel('Your name').fill('Ivy')
   await main.getByLabel('Ruleset').selectOption({ label: '⚡ Spire (1 rules)' })
@@ -76,7 +77,7 @@ test('each player connects their own game, and everyone sees who has', async () 
       env: { ...process.env, GG_ALLOW_MULTIPLE: '1', HOME: temp(), GG_DETECT_RUNNING: '0' },
     })
     const page = await app.firstWindow()
-    await page.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] })))
+    await page.evaluate((url) => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] })), RELAY_URL)
     await page.reload()
     await page.getByLabel('Your name').fill(name)
     return { app, page }
@@ -101,14 +102,14 @@ test('each player connects their own game, and everyone sees who has', async () 
 test('manual rulesets offer nothing to connect, and become automatic in the editor', async () => {
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${temp()}`], env: { ...process.env, GG_ALLOW_MULTIPLE: '1', HOME: temp() } })
   const page = await app.firstWindow()
-  await page.evaluate(() => {
-    localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] }))
+  await page.evaluate((url) => {
+    localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] }))
     const rules = [
       { id: 'a', type: 'one', trigger: 'Uses a potion', sips: 1 },
       { id: 'b', type: 'one', trigger: 'Boss defeated', sips: 1 },
     ]
     localStorage.setItem('gg.me.library', JSON.stringify([{ id: 'old', ruleset: { name: 'Old', rules } }]))
-  })
+  }, RELAY_URL)
   await page.reload()
   await page.getByLabel('Your name').fill('Ivy')
   await page.getByLabel('Ruleset').selectOption({ label: 'Old (2 rules)' })

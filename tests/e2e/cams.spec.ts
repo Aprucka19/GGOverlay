@@ -1,3 +1,4 @@
+import { RELAY_URL } from './ports'
 import { expect, test, type Page } from '@playwright/test'
 
 // Chromium's built-in moving test pattern stands in for a webcam.
@@ -20,7 +21,7 @@ async function player(page: Page, name: string, mode: string, code = '') {
       }
     }
   })
-  await page.goto(`/?profile=${name}&relays=ws://localhost:7447${code && `#join=${code}`}`)
+  await page.goto(`/?profile=${name}&relays=${RELAY_URL}${code && `#join=${code}`}`)
   await page.getByLabel('Your name').fill(name)
   await page.getByRole('button', { name: code ? 'Join' : 'Host game' }).click()
   await page.getByLabel('Drink cameras').selectOption(mode)

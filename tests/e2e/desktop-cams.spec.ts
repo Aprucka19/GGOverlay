@@ -1,3 +1,4 @@
+import { RELAY_URL } from './ports'
 import { _electron, expect, test } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,7 @@ test('the overlay carries the video, and a phone or friend sees it', async ({ br
   const errors: string[] = []
   const main = await app.firstWindow()
   main.on('pageerror', (e) => errors.push(e.message))
-  await main.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] })))
+  await main.evaluate((url) => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] })), RELAY_URL)
   await main.reload()
   await main.getByLabel('Your name').fill('Desk')
   await main.getByRole('button', { name: 'Host game' }).click()
@@ -26,7 +27,7 @@ test('the overlay carries the video, and a phone or friend sees it', async ({ br
 
   const friend = await (await browser.newContext({ permissions: ['camera'] })).newPage()
   friend.on('pageerror', (e) => errors.push(e.message))
-  await friend.goto(`/?profile=friend&relays=ws://localhost:7447#join=${code}`)
+  await friend.goto(`/?profile=friend&relays=${RELAY_URL}#join=${code}`)
   await friend.getByLabel('Your name').fill('Fran')
   await friend.getByRole('button', { name: 'Join' }).click()
   await friend.getByLabel('Drink cameras').selectOption('share')

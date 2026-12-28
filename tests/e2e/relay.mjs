@@ -2,7 +2,7 @@
 import { WebSocketServer } from 'ws'
 
 const subs = new Map()
-new WebSocketServer({ port: 7447 }).on('connection', (ws) => {
+new WebSocketServer({ port: Number(process.argv[2]) || 7447 }).on('connection', (ws) => {
   ws.on('message', (raw) => {
     const [type, a, b] = JSON.parse(raw)
     if (type === 'REQ') {

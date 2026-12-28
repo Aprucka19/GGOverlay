@@ -1,6 +1,7 @@
+import { RELAY_URL } from './ports'
 import { expect, test, type Page } from '@playwright/test'
 
-const RELAY = 'relays=ws://localhost:7447'
+const RELAY = `relays=${RELAY_URL}`
 const errors: string[] = []
 
 async function enter(page: Page, name: string, hash = '') {

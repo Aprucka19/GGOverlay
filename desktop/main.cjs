@@ -22,6 +22,20 @@ let hit = { rects: [], wiggle: true, hold: false }
 let watchCursor = null
 const summoner = createSummoner()
 
+// Automated tests run the real app on someone's computer: quiet keeps it from being seen, heard,
+// clicked, focused or given the global shortcuts. The windows still exist and behave.
+const quiet = !!process.env.GG_QUIET
+if (quiet) {
+  app.commandLine.appendSwitch('mute-audio')
+  app.on('browser-window-created', (_e, w) => {
+    w.setOpacity(0)
+    w.setIgnoreMouseEvents(true)
+    w.setFocusable(false)
+    w.setIgnoreMouseEvents = w.setFocusable = w.focus = () => {}
+    w.show = () => w.showInactive()
+  })
+}
+
 const webPreferences = { preload, contextIsolation: true, sandbox: true, backgroundThrottling: false }
 
 /** Only our own page may load in our windows; web links open in the real browser. */
@@ -44,7 +58,8 @@ const SETTINGS_PANES = {
 }
 
 function createMain() {
-  main = new BrowserWindow({ width: 980, height: 760, minWidth: 380, title: 'GGOverlay', icon, backgroundColor: '#0e1016', autoHideMenuBar: true, webPreferences })
+  main = new BrowserWindow({ width: 980, height: 760, minWidth: 380, title: 'GGOverlay', icon, backgroundColor: '#0e1016', autoHideMenuBar: true, show: !quiet, webPreferences })
+  if (quiet) main.showInactive()
   lockDown(main)
   main.loadFile(page)
   // With the overlay up, closing the window tucks it into the tray so the game carries on.
@@ -138,8 +153,8 @@ function followCursor() {
  */
 function setAccessory(on) {
   if (process.platform !== 'darwin') return
-  app.setActivationPolicy(on ? 'accessory' : 'regular')
-  if (!on) app.dock?.show()
+  app.setActivationPolicy(on || quiet ? 'accessory' : 'regular')
+  if (!on && !quiet) app.dock?.show()
 }
 
 function setOverlay(visible) {
@@ -203,10 +218,13 @@ if (!app.requestSingleInstanceLock() && !process.env.GG_ALLOW_MULTIPLE) app.quit
 else {
   app.on('second-instance', () => main?.show())
   app.whenReady().then(() => {
+    if (quiet) setAccessory(true)
     createMain()
-    tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 18, height: 18 }))
-    tray.setToolTip('GGOverlay')
-    tray.on('click', () => main?.show())
+    if (!quiet) {
+      tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 18, height: 18 }))
+      tray.setToolTip('GGOverlay')
+      tray.on('click', () => main?.show())
+    }
     updateTray()
     updates.start((state) => main && !main.isDestroyed() && main.webContents.send('update:changed', state))
     detect.register({ app, ipcMain, target: () => main })
@@ -219,7 +237,7 @@ else {
       'CommandOrControl+Shift+H': toggleHidden,
       'CommandOrControl+Shift+D': () => main?.webContents.send('drink:done'),
     }
-    for (const [keys, run] of Object.entries(shortcuts))
+    for (const [keys, run] of quiet ? [] : Object.entries(shortcuts))
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
     spotify.register(ipcMain)

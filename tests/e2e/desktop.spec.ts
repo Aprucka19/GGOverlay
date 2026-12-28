@@ -1,3 +1,4 @@
+import { RELAY_URL } from './ports'
 import { _electron, expect, test } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -149,7 +150,7 @@ test('the overlay closes with the game or from itself, and Quit exits', async ()
 test('Slay the Spire gets a wide strip up top that opens out, and pieces can be arranged', async () => {
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`], env: { ...process.env, GG_ALLOW_MULTIPLE: '1' } })
   const main = await app.firstWindow()
-  await main.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: ['ws://localhost:7447'] })))
+  await main.evaluate((url) => localStorage.setItem('gg.me.settings', JSON.stringify({ relays: [url] })), RELAY_URL)
   await main.reload()
   await main.getByLabel('Your name').fill('Ivy')
   await main.getByLabel('Ruleset').selectOption({ label: '⚡ Slay the Spire 2 (11 rules)' })
