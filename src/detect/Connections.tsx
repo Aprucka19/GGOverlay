@@ -1,3 +1,4 @@
+import { OpenSettings } from '../app/OpenSettings'
 import { useState } from 'preact/hooks'
 import { act, type AppState } from '../app/controller'
 import { playerColor } from '../app/screens/Board'
@@ -66,6 +67,7 @@ export function Connections({ app }: { app: AppState }) {
   return (
     <div class="connections">
       <YourGame game={game} ruleset={ruleset} players={players.length} />
+      {players.find((p) => p.id === app.meId)?.link?.note?.includes('Screen Recording') && <OpenSettings pane="screen" />}
       <h3>At the table</h3>
       <ul class="plain people">
         {players.map((p) => {

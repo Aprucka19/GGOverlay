@@ -3,6 +3,7 @@ import { describeSips } from '../core/format'
 import { drinking } from '../core/rounds'
 import { act, sendSignal, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
+import { OpenSettings } from '../app/OpenSettings'
 import type { Settings } from '../app/store'
 import { connectRoom, onSignal, sendToRoom } from './bridge'
 import { createMesh, type Mesh } from './mesh'
@@ -44,6 +45,7 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
   const [camera, setCamera] = useState<MediaStream | null>(null)
   const [problem, setProblem] = useState('')
   const [hidden, setHidden] = useState(0)
+  const blocked = problem === BLOCKED
 
   const rounds = game?.rounds ?? []
   const tiles = drinking(rounds)
@@ -145,6 +147,7 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
             })}
           </ul>
           {problem && <p class="status bad">{problem}</p>}
+          {blocked && <OpenSettings pane="camera" />}
           {!camera && (
             <button class="ghost" data-direct onClick={() => setHidden(latest)}>
               Hide
@@ -164,14 +167,17 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
             </select>
           </label>
           {problem && !visible && <p class="status bad">{problem}</p>}
+          {blocked && !visible && <OpenSettings pane="camera" />}
         </div>
       )}
     </>
   )
 }
 
+const BLOCKED = 'Camera blocked. Allow it for GGOverlay in your system privacy settings, then restart.'
+
 function cameraProblem(e: Error) {
-  if (e.name === 'NotAllowedError') return 'Camera blocked. Allow it for GGOverlay in your system privacy settings, then restart.'
+  if (e.name === 'NotAllowedError') return BLOCKED
   // Windows gives one app the camera unless "Multi-app camera" is on for it.
   if (e.name === 'NotReadableError') return 'Another app has the camera to itself. On Windows 11, turn on Multi-app camera for it.'
   return `Camera unavailable (${e.name}).`
