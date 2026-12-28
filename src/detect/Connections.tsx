@@ -127,7 +127,7 @@ function YourGame({ game, ruleset, players }: { game: Integration; ruleset: Rule
       )}
       <p class="muted">
         {connected
-          ? "Reads the game's own log and save on this computer. Only the rule that fired and whether you are connected are shared."
+          ? "Reads the game's own log and save on this computer. Only the rule that fired, whether you are connected and your name in the game are shared."
           : 'Everyone connects their own game, on their own computer. Each computer only reports what happens to its player.'}
       </p>
       {connected && desktop?.platform === 'darwin' && needs('screen') && (

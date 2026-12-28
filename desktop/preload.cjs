@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('ggDetect', {
   onEvent: listen('detect:event'),
   onStatus: listen('detect:status'),
   onRunning: listen('detect:running'),
+  onName: listen('detect:name'),
 })
 if (process.platform === 'darwin')
   contextBridge.exposeInMainWorld('ggSpotify', {

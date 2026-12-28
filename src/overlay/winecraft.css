@@ -1,0 +1,57 @@
+/*
+ * The Winecraft look, after the team's hand-drawn rulebook: kraft cover, green spine, lined cream
+ * paper and black ink, with the dragon's purple, lava orange and creeper green for accents.
+ * Drawn in CSS; nothing is taken from Minecraft.
+ */
+.theme-minecraft {
+  --kraft: #b49d80;
+  --spine: #6da962;
+  --paper: #f9f7e8;
+  --rule: #dcded3;
+  --ink: #111;
+  --dragon: #6b2a8c;
+  --lava: #f39a21;
+  --creeper: #0a7a55;
+  --blood: #a32018;
+  --line: #111;
+  --raise: #efe9d2;
+  --muted: #6d6253;
+  --text: var(--ink);
+  --accent: var(--creeper) !important;
+  color: var(--ink);
+  font-family: Winecraft, 'Chalkboard SE', 'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+}
+/* Uneven corners read as drawn by hand. */
+.theme-minecraft .panel, .theme-minecraft .meeting, .theme-minecraft .splash > div:not(.several), .theme-minecraft .splash .stack li { border: 3px solid var(--ink); border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; box-shadow: 3px 4px 0 rgb(0 0 0 / .4); color: var(--ink); }
+.theme-minecraft .panel, .theme-minecraft .meeting { background: linear-gradient(90deg, var(--spine) 0 12px, transparent 12px), repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px); padding-left: 24px; }
+.theme-minecraft .panel.strip { background: linear-gradient(90deg, var(--spine) 0 12px, var(--kraft) 12px); }
+.theme-minecraft .panel .muted, .theme-minecraft .panel small, .theme-minecraft .meeting small, .theme-minecraft .meeting .muted { color: var(--muted); }
+.theme-minecraft .strip-scores li { padding: 0 8px; border-bottom-color: var(--ink); }
+.theme-minecraft .strip-line .timer { color: var(--ink); }
+
+.theme-minecraft button { color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 9px 4px 8px 5px / 5px 8px 4px 9px; box-shadow: none; }
+.theme-minecraft button:hover:not(:disabled) { background: #fff; border-color: var(--dragon); }
+.theme-minecraft button.primary, .theme-minecraft button.armed, .theme-minecraft button.picked { background: var(--creeper); color: #fff; }
+.theme-minecraft button.primary small, .theme-minecraft button.armed small, .theme-minecraft button.picked small { color: inherit; }
+.theme-minecraft button.ghost { background: transparent; border-color: transparent; text-decoration: underline; }
+.theme-minecraft input, .theme-minecraft select { color: var(--ink); background: #fff; border-color: var(--ink); }
+
+/* Notices are torn from the same notebook. Mine is underlined in blood, like "Death" in the book. */
+.theme-minecraft .splash > div:not(.several), .theme-minecraft .splash .stack li { background: repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px); }
+.theme-minecraft .splash strong { color: var(--ink); }
+.theme-minecraft .splash .mine strong { font-size: 2.6rem; color: var(--blood); text-decoration: underline double; text-underline-offset: 6px; }
+.theme-minecraft .splash .mine { border-color: var(--blood); }
+.theme-minecraft .splash .stack li strong, .theme-minecraft .splash .stack li.mine strong { font-size: 1.35rem; }
+.theme-minecraft .splash .tally { background: var(--kraft); color: var(--ink); border: 3px solid var(--ink); }
+.theme-minecraft .splash { z-index: 3; }
+
+.theme-minecraft .cams li { border: 3px solid var(--ink); border-radius: 12px 5px 10px 6px / 6px 10px 5px 12px; background: var(--kraft); }
+.theme-minecraft .cams li.waiting { border-color: var(--lava); }
+.theme-minecraft .cams.column li span { background: rgb(249 247 232 / .92); color: var(--ink); }
+.theme-minecraft .cams .nocam { background: var(--kraft); }
+
+.theme-minecraft .meeting h2 { font-size: 2.2rem; }
+.theme-minecraft .meeting .bottles li { background: var(--kraft); border-color: var(--ink); }
+.theme-minecraft .meeting .bottles li.accused { border-color: var(--blood); box-shadow: 0 0 0 3px var(--blood); }
+.theme-minecraft .meeting .nocam { background: var(--kraft); }
+.theme-minecraft .meeting .bottles button { border-width: 2px 0 0; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { act, updateSettings, useApp } from '../app/controller'
 import { clamp, useGrip } from '../app/grip'
 import { OpenSettings } from '../app/OpenSettings'
@@ -9,7 +9,9 @@ import { drinking } from '../core/rounds'
 import { BLOCKED } from './camera'
 import { DEFAULT_VIDEOS, dragSpot, type Rect, type Spot } from '../overlay/layout'
 import { usePlaced } from '../overlay/usePlaced'
+import { MeetingRoom } from './MeetingRoom'
 import { useDrinkVideo } from './useDrinkVideo'
+import { Video } from './Video'
 import './cams.css'
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
@@ -38,12 +40,14 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
   const tiles = drinking(rounds)
   const latest = rounds.at(-1)?.seq ?? 0
   const [hidden, setHidden] = useState(0)
-  const { peers, camera, problem } = useDrinkVideo(tiles.has(app.meId))
+  const { peers, camera, problem } = useDrinkVideo(tiles.has(app.meId) || !!game?.meeting)
   const grip = useGrip()
   const placed = usePlaced<HTMLElement>(spot, area)
   const adjusting = useJustChanged(`${camSize} ${camOpacity}`)
 
   if (!game) return null
+  // A meeting has everyone's camera, including anyone who was mid-drink.
+  if (game.meeting) return <MeetingRoom app={app} meeting={game.meeting} peers={peers} camera={camera} problem={problem} floating={isOverlay} />
   const shown = game.players.filter((p) => tiles.has(p.id))
   const owe = tiles.get(app.meId) === true
   // It cannot be hidden while it holds my Done button or shows my camera.
@@ -107,12 +111,4 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
       )}
     </>
   )
-}
-
-function Video({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.srcObject = stream
-  }, [stream])
-  return <video ref={ref} class={mirror ? 'mirror' : ''} autoPlay playsInline muted />
 }

@@ -10,7 +10,11 @@ export const RULE_KIND: Record<RuleType, { label: string; icon: string }> = {
   all: { label: 'Everyone drinks', icon: '🍻' },
   others: { label: 'Everyone else drinks', icon: '🛡️' },
   pace: { label: 'Keep pace', icon: '⏱️' },
+  meeting: { label: 'The team meets and votes', icon: '🔔' },
 }
+
+/** What to ask once a rule that needs a player is chosen. */
+export const askWho = (type: RuleType) => (type === 'one' ? 'Who drinks?' : type === 'meeting' ? 'Who is it about?' : 'Who is spared?')
 
 export function playerColor(id: string) {
   let h = 0
@@ -61,7 +65,7 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
       </ul>
       {(armed || who) && (
         <p class="prompt" role="status">
-          {armed ? (armed.type === 'one' ? 'Who drinks?' : 'Who is spared?') : `What happened to ${who!.name}?`}
+          {armed ? askWho(armed.type) : `What happened to ${who!.name}?`}
           <button class="ghost" onClick={() => (setArmed(null), setPicked(''))}>Cancel</button>
         </p>
       )}
@@ -74,7 +78,7 @@ export function Board({ app, compact }: { app: AppState; compact?: boolean }) {
                 {r.trigger}
                 {isAutomatic(r, ruleset) && <span class="bolt" title="Fires by itself for connected players"> ⚡</span>}
               </span>
-              <small>{describeSips(r.sips)}</small>
+              <small>{r.type === 'meeting' ? 'vote' : describeSips(r.sips)}</small>
             </button>
           </li>
         ))}

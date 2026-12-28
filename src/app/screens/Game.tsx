@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { describeSips, headline } from '../../core/format'
 import { useAnnouncements } from '../announce'
+import { meets } from '../../core/meetings'
 import { encodeRuleset } from '../../core/share'
 import { prettyCode } from '../../net/crypto'
 import { act, leave, takeOver, useApp, type AppState } from '../controller'
@@ -118,6 +119,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
           <Board app={app} />
           <div class="row actions">
             <button onClick={() => act({ type: 'finish' })}>🏁 Finish my drink</button>
+            {meets(snap.game.ruleset) && !snap.game.meeting && <button onClick={() => act({ type: 'meet' })}>🔔 Meeting</button>}
             <button onClick={() => setSheet('sounds')}>🔊 Sounds</button>
             <button onClick={() => setSheet('jam')}>🎵 Jam</button>
             <button onClick={() => setSheet('me')}>👤 Me</button>

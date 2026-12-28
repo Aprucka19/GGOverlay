@@ -1,0 +1,19 @@
+.meeting { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.meeting.floating { position: absolute; z-index: 4; left: 50%; top: 8vh; transform: translateX(-50%); width: min(860px, 92vw); max-height: 84vh; overflow: auto; padding: 18px 26px; background: rgb(14 16 22 / .95); border: 1px solid var(--line); border-radius: 16px; }
+.meeting.card { position: sticky; bottom: 0; z-index: 11; width: min(900px, 100%); margin: 0 auto; max-height: 80vh; overflow: auto; }
+.meeting.small.floating { left: auto; right: 12px; top: 22vh; transform: none; width: 280px; padding: 10px; }
+.meeting header { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.meeting h2, .meeting p { margin: 0; }
+.meeting .bottles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; width: 100%; }
+.meeting.small .bottles { grid-template-columns: 1fr 1fr; gap: 6px; }
+.meeting .bottles li { position: relative; display: flex; flex-direction: column; border: 3px solid var(--line); border-radius: 10px; overflow: hidden; }
+.meeting .bottles li.accused { border-color: var(--bad, #d0473c); }
+.meeting video, .meeting .nocam { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
+.meeting .nocam { display: flex; align-items: center; justify-content: center; font-size: 3rem; background: var(--raise); }
+.meeting video.mirror { transform: scaleX(-1); }
+.meeting .bottles button { border-radius: 0; }
+.meeting .stamp { position: absolute; right: 6px; top: 6px; padding: 0 10px; font-weight: 700; font-size: 1.3rem; transform: rotate(-9deg); border: 3px solid; border-radius: 6px; background: rgb(255 255 255 / .9); }
+.meeting .stamp.aye { color: #2f7a35; }
+.meeting .stamp.nay { color: #b3261e; }
+.meeting .motion { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 1.2rem; }
+.meeting .row { justify-content: center; }

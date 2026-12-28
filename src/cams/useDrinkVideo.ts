@@ -36,7 +36,7 @@ export function useDrinkVideo(inRound: boolean) {
   players.current = game?.players
 
   // No links at all unless there could be something to show.
-  const connect = active && mode !== 'off' && game?.options?.drinkCheck !== false && !!game?.players.some((p) => p.id === app.meId)
+  const connect = active && mode !== 'off' && (game?.options?.drinkCheck !== false || !!game?.meeting) && !!game?.players.some((p) => p.id === app.meId)
   useEffect(() => {
     if (!connect) return
     const mesh = createMesh({

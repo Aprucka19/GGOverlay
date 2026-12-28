@@ -236,7 +236,7 @@ export function createSession(opts: SessionOptions) {
         lastSeen.set(msg.playerId, now())
         // A repeat means our reply was lost: answer again without applying twice.
         if (snap!.done.includes(msg.id)) send({ t: 'state', snap: snap! })
-        else publish(apply(snap!.game, msg.playerId, msg.action, now()), msg.id)
+        else publish(apply(snap!.game, msg.playerId, msg.action, now(), online()), msg.id)
       } else if (msg.t === 'state' && outranks(msg.snap)) {
         // Someone else took over while we were away.
         isHost = false
@@ -335,7 +335,7 @@ export function createSession(opts: SessionOptions) {
     act(action: Action) {
       if (action.type === 'profile') profile = { ...profile, name: action.name, modifier: action.modifier }
       problem = ''
-      if (isHost) publish(apply(snap!.game, profile.id, action, now()))
+      if (isHost) publish(apply(snap!.game, profile.id, action, now(), online()))
       else {
         const id = newId() + newId()
         pending.set(id, { action, at: now(), tries: 1 })

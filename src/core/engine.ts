@@ -1,12 +1,15 @@
 import type { Action, GameEvent, GameState, Link, Player, Rule, Ruleset } from './types'
 import { describeSips, fillMessage } from './format'
+import { eventOf } from './integrations'
 import { jamLink } from './jam'
+import { MEETING_MAX_MS, MEETING_SIPS, verdict, type Meeting } from './meetings'
 import { cleanName, sanitizeRuleset } from './rulesets'
 import { deferDrinking, expireRounds, finishDrinking, openRound, removeDrinker, sanitizeOptions } from './rounds'
 
 export const SIPS_PER_DRINK = 20
 export const COOLDOWN_MS = 10_000
 const LOG_LIMIT = 30
+const FIRSTS_LIMIT = 300
 /** How long a detected moment is remembered, so another machine's report of it is ignored. */
 const SEEN_MS = 5 * 60_000
 
@@ -61,9 +64,14 @@ function catchUp(state: GameState, now: number, label: string, template: string,
 }
 
 function fire(state: GameState, rule: Rule, targetId: string | undefined, now: number, detected?: string): GameState {
-  const needsTarget = rule.type === 'one' || rule.type === 'others'
+  const needsTarget = rule.type === 'one' || rule.type === 'others' || rule.type === 'meeting'
   const target = state.players.find((p) => p.id === targetId)
   if (needsTarget && !target) return state
+
+  // Kept for the whole game: the second player to an achievement is not the first.
+  const first = detected && eventOf(state.ruleset.game, rule.event)?.once ? `${rule.id}:${detected}` : ''
+  if (first && state.firsts?.includes(first)) return state
+  if (first) state = { ...state, firsts: [...(state.firsts ?? []), first].slice(-FIRSTS_LIMIT) }
 
   // Several people tend to report the same moment at once; only count it once.
   const key = `${rule.id}:${needsTarget ? targetId : ''}`
@@ -76,6 +84,13 @@ function fire(state: GameState, rule: Rule, targetId: string | undefined, now: n
   if (moment) seen[moment] = seen[key] = now
   else delete seen[key]
   const cooled = { ...state, seen, cooldowns: { ...state.cooldowns, [key]: now } }
+
+  if (rule.type === 'meeting') {
+    const reason = fillMessage(rule.message, target!.name, describeSips(rule.sips))
+    // One meeting at a time; the next matter can be raised in it.
+    if (cooled.meeting) return state
+    return convene(cooled, now, { reason, about: targetId, sips: rule.sips, unanimous: !!rule.unanimous })
+  }
 
   if (rule.type === 'pace') {
     const counters = { ...cooled.counters, [rule.id]: (cooled.counters[rule.id] ?? 0) + 1 }
@@ -94,16 +109,35 @@ function fire(state: GameState, rule: Rule, targetId: string | undefined, now: n
   return record(cooled, now, { kind: 'rule', message, sips, ...(detected && { auto: true }) })
 }
 
+function convene(state: GameState, now: number, meeting: Omit<Meeting, 'id' | 'votes' | 'startedAt'>): GameState {
+  const next = record(state, now, { kind: 'info', message: `Team meeting! ${meeting.reason} Show your bottles.`, sips: {} })
+  return { ...next, meeting: { ...meeting, id: next.seq, votes: {}, startedAt: now } }
+}
+
+/** Closes the meeting once its vote is decided. */
+function settle(state: GameState, now: number, online: string[]): GameState {
+  const meeting = state.meeting
+  const guilty = meeting && verdict(meeting, online)
+  const accused = state.players.find((p) => p.id === meeting?.about)
+  if (!meeting || !accused || guilty === null) return state
+  const closed = { ...state, meeting: undefined }
+  if (!guilty) return record(closed, now, { kind: 'info', message: `The team let ${accused.name} off.`, sips: {} })
+  const sips = scaled(meeting.sips, accused)
+  return record(closed, now, { kind: 'rule', message: `The team has spoken: ${accused.name} drinks ${describeSips(sips)}.`, sips: { [accused.id]: sips } })
+}
+
 /** Another device sends this, so keep only what we know, at a sensible size. */
 function cleanLink(link: Link | null): Link | undefined {
   if (!link || typeof link.game !== 'string' || !link.game) return undefined
   const state = link.state === 'connected' || link.state === 'problem' ? link.state : 'waiting'
   const note = typeof link.note === 'string' ? link.note.slice(0, 160) : ''
-  return { game: link.game.slice(0, 24), state, screen: !!link.screen, mates: !!link.mates, ...(note && { note }) }
+  const name = typeof link.name === 'string' ? link.name.slice(0, 32) : ''
+  return { game: link.game.slice(0, 24), state, screen: !!link.screen, mates: !!link.mates, ...(name && { name }), ...(note && { note }) }
 }
 
-/** `actorId` is the player who asked for the action. */
-export function apply(state: GameState, actorId: string, action: Action, now: number): GameState {
+/** `actorId` is the player who asked for the action; `online` is who is here to vote. */
+export function apply(state: GameState, actorId: string, action: Action, now: number, online: string[] = state.players.map((p) => p.id)): GameState {
+  const here = online.filter((id) => state.players.some((p) => p.id === id))
   switch (action.type) {
     case 'profile':
       return upsertPlayer(state, actorId, action.name, action.modifier)
@@ -120,6 +154,27 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       if (!me || JSON.stringify(me.link) === JSON.stringify(link)) return state
       return { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, link } : p)) }
     }
+    case 'meet': {
+      const me = state.players.find((p) => p.id === actorId)
+      if (!me || state.meeting) return state
+      return convene(state, now, { reason: `${me.name} called it.`, sips: MEETING_SIPS, unanimous: false })
+    }
+    case 'propose': {
+      const meeting = state.meeting
+      if (!meeting || !state.players.some((p) => p.id === action.about)) return state
+      const asked = Math.round(Number(action.sips))
+      const sips = Number.isFinite(asked) ? Math.min(200, Math.max(1, asked)) : meeting.sips
+      if (meeting.about === action.about && meeting.sips === sips) return state
+      // A different question needs a fresh vote.
+      return { ...state, meeting: { ...meeting, about: action.about, sips, votes: {} } }
+    }
+    case 'vote': {
+      const meeting = state.meeting
+      if (!meeting?.about || meeting.id !== action.id || actorId === meeting.about || !state.players.some((p) => p.id === actorId)) return state
+      return settle({ ...state, meeting: { ...meeting, votes: { ...meeting.votes, [actorId]: !!action.yes } } }, now, here)
+    }
+    case 'adjourn':
+      return state.meeting ? { ...state, meeting: undefined } : state
     case 'finish': {
       const me = state.players.find((p) => p.id === actorId)
       if (!me) return state
@@ -155,16 +210,16 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       }
     }
     case 'remove':
-      return { ...state, players: state.players.filter((p) => p.id !== action.playerId), rounds: removeDrinker(state.rounds ?? [], action.playerId) }
+      return { ...state, players: state.players.filter((p) => p.id !== action.playerId), meeting: state.meeting?.about === action.playerId ? undefined : state.meeting, rounds: removeDrinker(state.rounds ?? [], action.playerId) }
     case 'ruleset': {
       const ruleset = sanitizeRuleset(action.ruleset)
       const players = state.players.map((p) => ({ ...p, joinedPaceHits: 0, joinedCounters: {} }))
-      const next = { ...state, ruleset, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now }
+      const next = { ...state, ruleset, players, meeting: undefined, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now }
       return record(next, now, { kind: 'info', message: `Now playing: ${ruleset.name}`, sips: {} })
     }
     case 'reset': {
       const players = state.players.map((p) => ({ ...p, sips: 0, joinedPaceHits: 0, joinedCounters: {} }))
-      const next = { ...state, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now, log: [], rounds: [] }
+      const next = { ...state, players, counters: {}, cooldowns: {}, paceHits: 0, startedAt: now, log: [], rounds: [], firsts: [], meeting: undefined }
       return record(next, now, { kind: 'info', message: 'New round. Counts reset.', sips: {} })
     }
     case 'jam': {
@@ -187,6 +242,7 @@ export function tick(state: GameState, now: number, online?: string[]): GameStat
     const rounds = expireRounds(state.rounds, now, online)
     if (rounds !== state.rounds) state = { ...state, rounds }
   }
+  if (state.meeting && now - state.meeting.startedAt > MEETING_MAX_MS) state = { ...state, meeting: undefined }
   const pace = state.ruleset.pace
   if (!pace) return state
   const due = Math.floor((now - state.startedAt) / (pace.minutes * 60_000))

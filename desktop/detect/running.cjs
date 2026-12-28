@@ -16,9 +16,15 @@ function listed(output, names, platform) {
   })
 }
 
-/** Calls `report(true | false)` at once and whenever it changes. */
-function watchRunning(names, report, { everyMs = 5000, platform = process.platform } = {}) {
-  const command = COMMANDS[platform]
+/**
+ * Calls `report(true | false)` at once and whenever it changes. `wanted` is a list of names, or
+ * `{ names, args }` for a game that shares its process name: `args` is matched against whole
+ * command lines, which are only ever tested, never kept.
+ */
+function watchRunning(wanted, report, { everyMs = 5000, platform = process.platform } = {}) {
+  const names = Array.isArray(wanted) ? wanted : wanted.names
+  const args = !Array.isArray(wanted) && platform !== 'win32' && wanted.args
+  const command = args ? ['ps', ['-A', '-o', 'args=']] : COMMANDS[platform]
   let last
   let closed = false
   const look = () => {
@@ -29,7 +35,7 @@ function watchRunning(names, report, { everyMs = 5000, platform = process.platfo
       report(running)
     }
     if (forced) return found(forced === '1')
-    if (command) execFile(...command, { maxBuffer: 4 << 20 }, (error, out) => !error && found(listed(String(out), names, platform)))
+    if (command) execFile(...command, { maxBuffer: 16 << 20 }, (error, out) => !error && found(args ? args.test(String(out)) : listed(String(out), names, platform)))
   }
   look()
   const timer = setInterval(look, everyMs)

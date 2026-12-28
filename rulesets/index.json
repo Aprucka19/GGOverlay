@@ -27,5 +27,13 @@
     "author": "Alex Prucka",
     "description": "",
     "rules": 7
+  },
+  {
+    "file": "winecraft.json",
+    "name": "Winecraft",
+    "author": "Alex Prucka",
+    "description": "Minecraft survival with wine. Deaths, murders and first achievements call themselves; the team meets over the rest.",
+    "rules": 9,
+    "game": "minecraft"
   }
 ]

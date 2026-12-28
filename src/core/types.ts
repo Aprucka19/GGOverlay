@@ -1,5 +1,8 @@
-/** one: a chosen player drinks. all: everyone. others: everyone except the chosen player. pace: everyone catches up to a shared target. */
-export type RuleType = 'one' | 'all' | 'others' | 'pace'
+/**
+ * one: a chosen player drinks. all: everyone. others: everyone except the chosen player. pace: everyone
+ * catches up to a shared target. meeting: nobody drinks yet, the team votes on it.
+ */
+export type RuleType = 'one' | 'all' | 'others' | 'pace' | 'meeting'
 
 export interface Rule {
   id: string
@@ -11,9 +14,12 @@ export interface Rule {
   sips: number
   /** In an automatic ruleset, the game event that fires this rule. Absent: reported by hand. */
   event?: string
+  /** Meetings only: the vote has to be unanimous. */
+  unanimous?: boolean
 }
 
 import type { Jam } from './jam'
+import type { Meeting } from './meetings'
 import type { GameOptions, Round } from './rounds'
 
 export interface Ruleset {
@@ -38,6 +44,8 @@ export interface Link {
   screen: boolean
   /** Also reports the teammate's events. */
   mates: boolean
+  /** What they are called in the game, where its events name people. */
+  name?: string
   note?: string
 }
 
@@ -75,6 +83,10 @@ export interface GameState {
   cooldowns: Record<string, number>
   /** Detections already counted, by rule, target and place; missing before auto-detect. */
   seen?: Record<string, number>
+  /** Moments that only count the first time in a game, such as an achievement. */
+  firsts?: string[]
+  /** The team meeting in progress. */
+  meeting?: Meeting
   /** Drinks still being drunk; missing from hosts before 2.2. */
   rounds?: Round[]
   /** The Spotify Jam shared with the room. */
@@ -89,6 +101,11 @@ export type Action =
   /** `key` marks a detection, naming the moment so several machines can report it. */
   | { type: 'trigger'; ruleId: string; targetId?: string; key?: string }
   | { type: 'link'; link: Link | null }
+  /** Start a meeting without a rule, change what it is about, vote in it, or end it. */
+  | { type: 'meet' }
+  | { type: 'propose'; about: string; sips: number }
+  | { type: 'vote'; yes: boolean; id: number }
+  | { type: 'adjourn' }
   | { type: 'finish' }
   /** The sender has drunk what they owed. */
   | { type: 'done'; seq?: number }

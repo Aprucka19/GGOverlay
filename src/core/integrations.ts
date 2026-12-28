@@ -13,6 +13,10 @@ export interface IntegrationEvent {
   table?: boolean
   /** screen: needs HP reading switched on. run-host: in co-op, only the game's host can see it. */
   needs?: 'screen' | 'run-host'
+  /** Counts once per game, for whoever is first. */
+  once?: boolean
+  /** The event to treat it as when no rule names this one. */
+  otherwise?: string
   /** Shown in the editor: how far to trust it. */
   note?: string
   /** Wording that suggests this event when a manual ruleset is made automatic. Never used in play. */
@@ -43,13 +47,25 @@ export const INTEGRATIONS: Integration[] = [
       { id: 'run-end', label: 'The run ends', table: true, like: /run ends|run is over/i },
     ],
   },
+  {
+    id: 'minecraft',
+    name: 'Minecraft: Java Edition',
+    events: [
+      { id: 'death', label: 'A player dies', like: /\b(dies|death)\b(?!.*nether)/i },
+      { id: 'nether-death', label: 'A player dies in the Nether', otherwise: 'death', note: 'Needs the Winecraft server add-on', like: /\b(dies|death)\b.*nether/i },
+      { id: 'murder', label: 'A player kills another player', like: /murder|kills? (a|another) (player|teammate)/i },
+      { id: 'first-advancement', label: 'A player is first to an advancement', once: true, like: /achievement|advancement/i },
+      { id: 'nether-alone', label: 'A player goes to the Nether without the team', note: 'Needs the Winecraft server add-on', like: /nether (alone|without)/i },
+      { id: 'dragon-down', label: 'The Ender Dragon is defeated', table: true, once: true, like: /dragon/i },
+    ],
+  },
 ]
 
 export const integration = (id: string | undefined) => INTEGRATIONS.find((g) => g.id === id)
 export const eventOf = (game: string | undefined, event: string | undefined) => integration(game)?.events.find((e) => e.id === event)
 
 /** Which "who drinks" choices make sense for an event. A timed catch-up is never one. */
-export const typesFor = (event: IntegrationEvent): RuleType[] => (event.table ? ['all'] : ['one', 'others', 'all'])
+export const typesFor = (event: IntegrationEvent): RuleType[] => (event.table ? ['all'] : ['one', 'others', 'all', 'meeting'])
 
 /** Whether this version of the app can fire the rule by itself. */
 export const isAutomatic = (rule: Rule, ruleset: Ruleset) => !!eventOf(ruleset.game, rule.event)

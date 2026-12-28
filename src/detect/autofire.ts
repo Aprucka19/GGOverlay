@@ -8,20 +8,26 @@ export interface Detection {
   who: 'me' | 'mate' | 'all'
   /** Where in the game it happened; the same on every player's machine. */
   at: string
+  /** Who the game blames, by their name in the game. */
+  by?: string
 }
 
 /** The rules a detection fires: none unless the set in play is automatic for that game. */
 export function toActions(found: Detection, state: GameState, meId: string): Action[] {
   const { ruleset, players } = state
-  const event = ruleset.game === found.game ? eventOf(found.game, found.type) : undefined
+  let event = ruleset.game === found.game ? eventOf(found.game, found.type) : undefined
+  const named = (id: string | undefined) => ruleset.rules.some((r) => r.event === id)
+  // In a murder the murderer drinks, and their own computer reports it.
+  if (found.by && named('murder') && players.some((p) => p.id !== meId && p.link?.name === found.by)) return []
+  if (event?.otherwise && !named(event.id)) event = eventOf(found.game, event.otherwise)
   if (!event) return []
   // "The teammate" only means someone in particular at a table of two.
   const others = players.filter((p) => p.id !== meId)
   const subject = found.who === 'me' ? meId : found.who === 'mate' && others.length === 1 ? others[0].id : ''
   if (!event.table && !subject) return []
   // Whose moment it was is part of its name, so two players' potions both count for "everyone drinks".
-  const key = `${found.game}:${found.at}${event.table ? '' : `:${subject}`}`
+  const key = `${found.game}:${found.at}${event.table || event.once ? '' : `:${subject}`}`
   return ruleset.rules
-    .filter((r) => r.event === found.type && r.type !== 'pace' && typesFor(event).includes(r.type))
-    .map((r) => ({ type: 'trigger', ruleId: r.id, key, ...((r.type === 'one' || r.type === 'others') && { targetId: subject }) }))
+    .filter((r) => r.event === event.id && r.type !== 'pace' && typesFor(event).includes(r.type))
+    .map((r) => ({ type: 'trigger', ruleId: r.id, key, ...((r.type === 'one' || r.type === 'others' || r.type === 'meeting') && { targetId: subject }) }))
 }

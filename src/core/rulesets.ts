@@ -11,7 +11,7 @@ export const cleanName = (v: unknown) => text(v, 24) || 'Player'
 export const newId = () => Math.random().toString(36).slice(2, 10)
 
 const TYPES: Record<string, RuleType> = {
-  one: 'one', all: 'all', others: 'others', pace: 'pace',
+  one: 'one', all: 'all', others: 'others', pace: 'pace', meeting: 'meeting',
   individual: 'one', group: 'all', allbutone: 'others', eventpace: 'pace',
 }
 
@@ -34,7 +34,7 @@ function sanitizeRule(raw: any, index: number, game: string): Rule | null {
   const message = text(raw.message ?? raw.PunishmentDescription, 200)
     .replaceAll('{0}', '{player}')
     .replaceAll('{1}', '{drink}')
-  const fallback = type === 'all' ? `${trigger}. Everyone drinks {drink}.` : `{player} drinks {drink}. (${trigger})`
+  const fallback = type === 'meeting' ? `${trigger}: {player}?` : type === 'all' ? `${trigger}. Everyone drinks {drink}.` : `{player} drinks {drink}. (${trigger})`
   const event = sanitizeEvent(raw.event, type, game)
   return {
     id: text(raw.id, 16) || `r${index}`,
@@ -43,6 +43,7 @@ function sanitizeRule(raw: any, index: number, game: string): Rule | null {
     message: message || fallback,
     sips: int(raw.sips ?? raw.PunishmentQuantity, 1, 200, 1),
     ...(event && { event }),
+    ...(type === 'meeting' && raw.unanimous === true && { unanimous: true }),
   }
 }
 

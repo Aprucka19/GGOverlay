@@ -35,7 +35,7 @@ export interface Placement {
 export type Layouts = Record<string, Partial<Placement>>
 
 interface Design {
-  /** Width over height of the game's picture; it is centred on the screen with bars around it. */
+  /** Width over height of the game's picture, centred on the screen with bars around it; 0: it fills any screen. */
   aspect: number
   /** Where the strip goes when the screen has no band above the game: an empty stretch of its HUD. */
   inHud: Spot & { width: number }
@@ -50,6 +50,25 @@ interface Design {
 }
 
 export const DESIGNS: Record<string, Design> = {
+  // The HUD grows with the GUI scale; these leave room for a large one.
+  minecraft: {
+    aspect: 0,
+    // Left of the boss bars, above everything else on that side.
+    inHud: { x: 0.165, y: 0.01, width: 0.32 },
+    panelWidth: 460,
+    // Down the left edge, stopping above the chat.
+    column: { width: 0.118, height: 0.42 },
+    videos: { x: 0.065, y: 0.1 },
+    // Above the crosshair.
+    news: { x: 0.5, y: 0.12 },
+    keepClear: [
+      { label: 'Boss bars', x: 0.33, y: 0, width: 0.34, height: 0.1 },
+      { label: 'Effects', x: 0.8, y: 0, width: 0.2, height: 0.14 },
+      { label: 'Crosshair', x: 0.46, y: 0.44, width: 0.08, height: 0.12 },
+      { label: 'Chat', x: 0, y: 0.55, width: 0.34, height: 0.36 },
+      { label: 'Hearts, food and hotbar', x: 0.3, y: 0.82, width: 0.4, height: 0.18 },
+    ],
+  },
   // Measured on a 16:9 combat screen of v0.111.1.
   sts2: {
     aspect: 16 / 9,
@@ -97,7 +116,7 @@ export function placement(own: Panel & { layouts: Layouts }, game: string | unde
   const mine: Panel = { corner, offsetX, offsetY, width, height, compact }
   const design = designFor(game)
   if (!design) return { videos: null, news: null, ...own.layouts.manual, ...mine, bar: null, barWidth: 0 }
-  const area = gameArea(display, design.aspect)
+  const area = gameArea(display, design.aspect || display.width / display.height)
   // `area.y` is the empty band between the top of the window and the game's picture.
   const above = area.y >= BAR_HEIGHT
   const designed: Placement = {

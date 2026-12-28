@@ -6,16 +6,18 @@ import { isAutomatic } from '../core/integrations'
 import { prettyCode } from '../net/crypto'
 import { act, undoSettings, updateSettings, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
+import { meets } from '../core/meetings'
 import { anyDrag, clamp, onDragChange, useGrip } from '../app/grip'
 import { Popups } from './Popups'
 import { chime } from '../app/fx'
-import { Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
+import { askWho, Board, playerColor, RULE_KIND, Timer } from '../app/screens/Board'
 import { status, useSecondTick } from '../app/screens/Game'
 import { ClipGrid } from '../app/screens/Soundboard'
 import { ControlPanel } from './ControlPanel'
 import { Arrange } from './Arrange'
 import { BAR_HEIGHT, DEFAULT_NEWS, DEFAULT_VIDEOS, designFor, dragSpot, gameArea, moved, place, placement, reset, type Placement } from './layout'
 import './sts2.css'
+import './winecraft.css'
 import { defaults } from '../app/store'
 import { integration } from '../core/integrations'
 import { DrinkCams } from '../cams/DrinkCams'
@@ -40,7 +42,7 @@ export function Overlay() {
   const view = { width: innerWidth, height: innerHeight }
   const spot = placement(app.settings, game, display, view)
   const s = { ...app.settings, ...spot }
-  const area = gameArea(display, designFor(game)?.aspect ?? display.width / display.height)
+  const area = gameArea(display, designFor(game)?.aspect || display.width / display.height)
   const arrange = (patch: Partial<Placement>) => updateSettings(moved(app.settings.layouts, game, patch))
   const design = designFor(game)
   const column = design && { width: Math.round(Math.min(260, area.width * design.column.width)), height: Math.round(area.height * design.column.height) }
@@ -284,6 +286,7 @@ export function Overlay() {
             <Board app={app} compact />
             <div class="row">
               <button onClick={() => act({ type: 'finish' })}>🏁 Finish drink</button>
+              {meets(snap.game.ruleset) && !snap.game.meeting && <button onClick={() => act({ type: 'meet' })}>🔔 Meeting</button>}
               <button onClick={startArranging}>✥ Arrange</button>
               <button class="primary" onClick={() => go('locked')}>Lock</button>
               <button onClick={() => desktop?.setOverlay(false)}>Hide overlay</button>
@@ -433,7 +436,7 @@ function Palette({ rules, players, close }: { rules: Rule[]; players: { id: stri
           ))}
         </ul>
       )}
-      <p class="prompt">{rule ? (rule.type === 'one' ? 'Who drinks?' : 'Who is spared?') : 'What happened?'} <small>Esc to go back</small></p>
+      <p class="prompt">{rule ? askWho(rule.type) : 'What happened?'} <small>Esc to go back</small></p>
       <ul class="palette">
         {items.map((item, i) => (
           <li key={item.key}>

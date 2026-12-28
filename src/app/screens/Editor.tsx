@@ -122,7 +122,13 @@ export function Editor({ draft, done }: { draft: Draft; done: () => void }) {
                 })}
               </select>
             </label>
-            <label>Sips<input class="short" type="number" min="1" max="200" value={r.sips} onInput={(e) => rule(i, { sips: Number(e.currentTarget.value) })} /></label>
+            {r.type === 'meeting' && (
+              <label class="check">
+                <input type="checkbox" checked={!!r.unanimous} onChange={(e) => rule(i, { unanimous: e.currentTarget.checked || undefined })} />
+                Everyone must agree
+              </label>
+            )}
+            <label>{r.type === 'meeting' ? 'Sips to vote on' : 'Sips'}<input class="short" type="number" min="1" max="200" value={r.sips} onInput={(e) => rule(i, { sips: Number(e.currentTarget.value) })} /></label>
           </div>
           <label>
             Announcement (optional)

@@ -11,6 +11,7 @@ interface DetectApi {
   onEvent(cb: (found: Detection) => void): () => void
   onStatus(cb: (text: string) => void): () => void
   onRunning(cb: (running: boolean) => void): () => void
+  onName(cb: (name: string) => void): () => void
 }
 /** Only the desktop app can watch a game. */
 export const detectApi: DetectApi | undefined = (globalThis as any).ggDetect
@@ -24,6 +25,7 @@ export function AutoDetect() {
   const [config] = useConfig()
   const [problem, setProblem] = useState('')
   const [running, setRunning] = useState(false)
+  const [name, setName] = useState('')
   const latest = useRef(app)
   latest.current = app
 
@@ -35,7 +37,8 @@ export function AutoDetect() {
     })
     const offStatus = detectApi.onStatus(setProblem)
     const offRunning = detectApi.onRunning(setRunning)
-    return () => (offEvent(), offStatus(), offRunning())
+    const offName = detectApi.onName(setName)
+    return () => (offEvent(), offStatus(), offRunning(), offName())
   }, [])
 
   // Only watch while the rules in play are for the connected game, and only read the screen if
@@ -48,6 +51,7 @@ export function AutoDetect() {
   useEffect(() => {
     setProblem('')
     setRunning(false)
+    setName('')
     detectApi?.set(active ? { game: config.game, screen, mates: config.mates } : null)
     return () => detectApi?.set(null)
   }, [active, config.game, screen, config.mates])
@@ -59,6 +63,7 @@ export function AutoDetect() {
         state: !running ? 'waiting' : problem ? 'problem' : 'connected',
         screen,
         mates: config.mates,
+        ...(name && { name }),
         ...(running && problem && { note: problem }),
       }
     : null
