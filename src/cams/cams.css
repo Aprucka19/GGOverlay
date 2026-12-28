@@ -4,7 +4,6 @@
 .cams video, .cams .nocam { width: 212px; aspect-ratio: 4 / 3; border-radius: 8px; background: #000; object-fit: cover; }
 .cams .nocam { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; background: var(--raise); }
 .cams video.mirror { transform: scaleX(-1); }
-.cams .live { position: absolute; top: 8px; left: 8px; padding: 0 6px; border-radius: 6px; background: var(--danger); color: #fff; font-size: .8rem; }
 .cams li button { width: 100%; }
 .cams.floating { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: 96vw; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: rgb(14 16 22 / .9); border: 1px solid var(--line); border-radius: 16px; }
 .cams.floating.column { max-width: none; padding: 0; gap: 6px; background: none; border: 0; }

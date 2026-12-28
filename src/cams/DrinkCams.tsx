@@ -11,6 +11,12 @@ import './cams.css'
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 if (!isOverlay) connectRoom(sendSignal)
 
+/** getUserMedia, once the system has agreed. A refusal reads the same as the browser's own. */
+async function openCamera(video: MediaTrackConstraints) {
+  if (desktop && !(await desktop.cameraAccess())) throw new DOMException('refused', 'NotAllowedError')
+  return navigator.mediaDevices.getUserMedia({ video, audio: false })
+}
+
 const SIZE = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }
 
 /**
@@ -73,7 +79,7 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
     let stream: MediaStream | undefined
     let over = false
     setProblem('')
-    navigator.mediaDevices.getUserMedia({ video: SIZE, audio: false }).then(
+    openCamera(SIZE).then(
       (s) => {
         if (over) return s.getTracks().forEach((t) => t.stop())
         stream = s
@@ -92,7 +98,6 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
 
   if (!game) return null
   const peers = mesh?.peers() ?? new Map()
-  const watching = camera ? [...peers.values()].filter((p) => p.connected).length : 0
   const shown = game.players.filter((p) => tiles.has(p.id))
   const visible = shown.length > 0 && (latest !== hidden || !!camera)
   const done = () => act({ type: 'done' })
@@ -107,7 +112,7 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
     setProblem('')
     if (cameras !== 'share') return
     try {
-      ;(await navigator.mediaDevices.getUserMedia({ video: SIZE })).getTracks().forEach((t) => t.stop())
+      ;(await openCamera(SIZE)).getTracks().forEach((t) => t.stop())
     } catch (e) {
       setProblem(cameraProblem(e as Error))
     }
@@ -131,7 +136,6 @@ export function DrinkCams({ at, column }: { at?: { left: number; top: number }; 
               return (
                 <li key={p.id} data-player={p.name} class={waiting ? 'waiting' : 'done'}>
                   {stream ? <Video stream={stream} mirror={mine} /> : <div class="nocam" aria-hidden="true">🍺</div>}
-                  {mine && camera && <b class="live">● {watching ? `LIVE to ${watching}` : 'Camera on'}</b>}
                   <span>
                     {p.name} <small>{waiting ? (owes(p.id) ? describeSips(owes(p.id)) : 'drinking…') : '✓ done'}</small>
                   </span>

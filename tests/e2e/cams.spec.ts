@@ -64,7 +64,7 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
   }
   for (const [page, name] of [[watcher, 'Hanna'], [watcher, 'Gus'], [host, 'Gus'], [guest, 'Hanna'], [host, 'Hanna']] as const)
     await expect.poll(() => playing(page, name), { timeout: 20_000 }).toBeGreaterThan(0.5)
-  await expect(host.locator('.cams .live')).toContainText('LIVE to 2')
+  await expect.poll(async () => (await sending(host)).tracks).toBe(2)
   await expect(watcher.locator('.cams li[data-player="Wes"] video')).toHaveCount(0)
   if (process.env.SHOTS) await host.screenshot({ path: `${process.env.SHOTS}/cams.png`, fullPage: true })
 

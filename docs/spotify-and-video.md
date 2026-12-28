@@ -121,7 +121,7 @@ video: the overlay if it is up, otherwise the main window.
 
 - Off until you choose otherwise. Video only, never audio.
 - The camera is opened only while a round you are in is running, so its light means what it says.
-- A red **LIVE to N** badge sits on your own tile.
+- On macOS the app asks the system for the camera before first use; unasked, it would get a black picture.
 - Hiding the overlay (`Ctrl+Shift+H`) stops your camera.
 - The app records and stores nothing. It cannot stop a friend recording their screen.
 - `Watch` or `share` reveals your IP address to the others in the room, as any direct call does.

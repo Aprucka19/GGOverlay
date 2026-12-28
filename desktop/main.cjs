@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell } = require('electron')
+const { app, BrowserWindow, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell, systemPreferences } = require('electron')
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
@@ -217,6 +217,8 @@ else {
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
     ipcMain.handle('overlay:visible', () => !!overlay)
     // The whole screen in the overlay window's coordinates: games fill it, the window does not.
+    // macOS hands an app that never asked a black picture instead of an error, so ask first.
+    ipcMain.handle('camera:access', () => process.platform !== 'darwin' || systemPreferences.askForMediaAccess('camera'))
     ipcMain.handle('overlay:display', () => {
       if (!overlay) return null
       const inside = overlay.getContentBounds()
