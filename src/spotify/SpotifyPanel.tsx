@@ -1,3 +1,4 @@
+import { OpenSettings } from '../app/OpenSettings'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clock } from '../core/format'
 import { useApp } from '../app/controller'
@@ -47,7 +48,12 @@ function Player() {
   if (now.status === 'closed') return <p class="muted">Open Spotify on this computer to control it here.</p>
   if (now.status === 'stopped') return <p class="muted">Nothing is playing in Spotify.</p>
   if (now.status === 'denied')
-    return <p class="muted">macOS is blocking this. Allow GGOverlay to control Spotify in System Settings → Privacy &amp; Security → Automation.</p>
+    return (
+      <>
+        <p class="muted">macOS is blocking this. Allow GGOverlay to control Spotify in System Settings → Privacy &amp; Security → Automation.</p>
+        <OpenSettings pane="automation" />
+      </>
+    )
   if (!('title' in now)) return <p class="muted">Spotify did not answer.</p>
 
   return (

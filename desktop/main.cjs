@@ -33,6 +33,16 @@ function lockDown(window) {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
 }
 
+// Fixed addresses only: the page asks for a pane by name, never for a URL.
+const SETTINGS_PANES = {
+  darwin: {
+    camera: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
+    screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+    automation: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation',
+  },
+  win32: { camera: 'ms-settings:privacy-webcam' },
+}
+
 function createMain() {
   main = new BrowserWindow({ width: 980, height: 760, minWidth: 380, title: 'GGOverlay', icon, backgroundColor: '#0e1016', autoHideMenuBar: true, webPreferences })
   lockDown(main)
@@ -218,7 +228,15 @@ else {
     ipcMain.handle('overlay:visible', () => !!overlay)
     // The whole screen in the overlay window's coordinates: games fill it, the window does not.
     // macOS hands an app that never asked a black picture instead of an error, so ask first.
-    ipcMain.handle('camera:access', () => process.platform !== 'darwin' || systemPreferences.askForMediaAccess('camera'))
+    ipcMain.handle('camera:access', () => {
+      // Chromium's stand-in camera, used by the tests, needs nobody's permission.
+      if (process.platform !== 'darwin' || app.commandLine.hasSwitch('use-fake-device-for-media-stream')) return true
+      return systemPreferences.askForMediaAccess('camera')
+    })
+    ipcMain.on('settings:open', (_e, pane) => {
+      const panes = SETTINGS_PANES[process.platform]
+      if (panes && Object.hasOwn(panes, pane)) shell.openExternal(panes[pane])
+    })
     ipcMain.handle('overlay:display', () => {
       if (!overlay) return null
       const inside = overlay.getContentBounds()

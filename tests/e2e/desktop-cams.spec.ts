@@ -119,3 +119,25 @@ test('the Spotify panel shows the track and sends its controls', async () => {
   await expect(side).not.toContainText('Test Song')
   await app.close()
 })
+
+test('a blocked camera offers the settings page that fixes it', async () => {
+  test.skip(process.platform !== 'darwin', 'stands in for the macOS refusal')
+  const app = await launch()
+  const main = await app.firstWindow()
+  await expect(main.getByLabel('Your name')).toBeVisible()
+  // Refuse the camera, and catch what would have been opened.
+  await app.evaluate(({ ipcMain, shell }) => {
+    const opened: string[] = []
+    Object.assign(globalThis, { opened })
+    ipcMain.removeHandler('camera:access')
+    ipcMain.handle('camera:access', () => false)
+    shell.openExternal = async (url: string) => void opened.push(url)
+  })
+  await main.getByLabel('Your name').fill('Bea')
+  await main.getByRole('button', { name: 'Host game' }).click()
+  await main.getByLabel('Drink cameras').selectOption('share')
+  await expect(main.getByText('Camera blocked')).toBeVisible()
+  await main.getByRole('button', { name: 'Open camera settings' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual(['x-apple.systempreferences:com.apple.preference.security?Privacy_Camera'])
+  await app.close()
+})

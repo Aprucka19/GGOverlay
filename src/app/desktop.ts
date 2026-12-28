@@ -1,3 +1,5 @@
+export type SettingsPane = 'camera' | 'screen' | 'automation'
+
 export interface Update {
   version: string
   mode: 'restart' | 'reinstall' | 'page'
@@ -10,6 +12,7 @@ export interface Desktop {
   platform: string
   setOverlay(visible: boolean): void
   overlayVisible(): Promise<boolean>
+  openSettings(pane: SettingsPane): void
   cameraAccess(): Promise<boolean>
   overlayDisplay(): Promise<{ x: number; y: number; width: number; height: number } | null>
   setInteractive(on: boolean): void
