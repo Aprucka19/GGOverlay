@@ -23,3 +23,9 @@
 .nocam i { font-style: normal; line-height: 1; }
 .cams li .nocam .camera-on, .meeting .bottles .nocam .camera-on { position: static; width: auto; min-height: 0; padding: 4px 10px; font-size: .85rem; border: 2px solid var(--line); border-radius: 8px; }
 .cams.column li .nocam:has(.camera-on) { justify-content: flex-start; padding-top: 8px; font-size: 1.6rem; }
+/* On a small screen the tile has no room above Done, so only the camera shows, beside it. */
+.cams.column li { container-type: inline-size; }
+@container (max-width: 215px) {
+  .camera-on b { display: none; }
+  .cams.column li .nocam .camera-on { position: absolute; left: 4px; right: auto; bottom: 30px; padding: 4px 5px; }
+}

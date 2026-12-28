@@ -163,10 +163,16 @@ test('cameras start off, and my own tile offers to turn mine on', async () => {
   const tile = overlay.locator('.cams li[data-player="Ivy"]')
   const offer = tile.getByRole('button', { name: /Show my camera/ })
   await expect(offer).toBeVisible()
-  // It must not lie under Done.
-  const [a, b] = [(await offer.boundingBox())!, (await tile.getByRole('button', { name: 'Done' }).boundingBox())!]
-  expect(a.y + a.height).toBeLessThanOrEqual(b.y)
-  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/camera-offer.png` })
+  // It must not lie under Done, down to the tile of a 1024 pixel wide screen. The width follows the display.
+  const done = tile.getByRole('button', { name: 'Done' })
+  for (const width of [121, 151, 161, 181, 227, 243]) {
+    await overlay.addStyleTag({ content: `.cams.column { width: ${width}px !important; --tile: ${Math.round(width / 1.4)}px !important; }` })
+    const [a, b, box] = [(await offer.boundingBox())!, (await done.boundingBox())!, (await tile.boundingBox())!]
+    expect(Math.round(box.width)).toBe(width)
+    expect(a.y + a.height <= b.y || a.x + a.width <= b.x, `clear of Done at ${width}`).toBe(true)
+    expect(a.x).toBeGreaterThanOrEqual(box.x)
+    if (process.env.SHOTS) await tile.screenshot({ path: `${process.env.SHOTS}/tile-${width}.png` })
+  }
   await offer.click()
   await expect.poll(() => tile.locator('video').evaluate((v: HTMLVideoElement) => (v.videoWidth ? v.currentTime : 0)), { timeout: 15_000 }).toBeGreaterThan(0.3)
   await expect(offer).toHaveCount(0)

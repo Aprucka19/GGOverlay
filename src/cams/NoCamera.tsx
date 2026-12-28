@@ -8,7 +8,7 @@ export function NoCamera({ mine, icon }: { mine: boolean; icon: string }) {
     <div class="nocam">
       <i aria-hidden="true">{icon}</i>
       {mine && settings.cameras === 'off' && (
-        <button class="camera-on" data-direct onClick={() => void chooseCameras('share')}>📷 Show my camera</button>
+        <button class="camera-on" data-direct aria-label="Show my camera" title="Show my camera" onClick={() => void chooseCameras('share')}>📷<b> Show my camera</b></button>
       )}
     </div>
   )
