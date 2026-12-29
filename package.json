@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "fake-friends": "node scripts/fake-friends.mjs",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
@@ -75,6 +76,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "mediabunny": "^1.66.8",
     "nostr-tools": "^2.26.1",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4"

@@ -6,6 +6,7 @@ import { defaults, LIMITS, resetLayout, resetSettings, type Settings } from '../
 import { OpenSettings } from '../app/OpenSettings'
 import { BLOCKED, chooseCameras } from '../cams/camera'
 import { CameraPicker } from '../cams/CameraPicker'
+import { desktopClips } from '../clips/desktop'
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { integration } from '../core/integrations'
 import { designFor, moved, placement, reset } from '../overlay/layout'
@@ -69,6 +70,8 @@ export function SettingsScreen({ arrange }: { arrange?: () => void }) {
           <p class="muted">
             {arrange || overlayUp ? 'Drag and resize the panel, cameras and popups.' : 'Turn the overlay on to arrange it.'} Layout for <b>{layoutName}</b>; each game keeps its own.
           </p>
+          {slider('Top strip max width', 'stripMax', (v) => `${v} px`)}
+          <p class="muted">The strip at the top (Slay the Spire, Minecraft) widens to fit everyone, up to this, then shortens names.</p>
         </>
       )}
       <section>
@@ -81,7 +84,9 @@ export function SettingsScreen({ arrange }: { arrange?: () => void }) {
             <option value="share">Watch, and show my camera while I drink</option>
           </select>
         </label>
-        {s.cameras === 'share' && <CameraPicker value={s.cameraId} choose={(id) => void chooseCameras('share', id).then(setProblem)} />}
+        {(s.cameras === 'share' || s.clipCamera) && (
+          <CameraPicker value={s.cameraId} choose={(id) => (s.cameras === 'share' ? void chooseCameras('share', id).then(setProblem) : updateSettings({ cameraId: id }))} />
+        )}
         {problem && <p class="status bad">{problem}</p>}
         {problem === BLOCKED && <OpenSettings pane="camera" />}
         {slider('Video size', 'camSize', (v) => `${v} px`)}
@@ -90,6 +95,30 @@ export function SettingsScreen({ arrange }: { arrange?: () => void }) {
             {slider('Overlay opacity', 'camOpacity', percent)}
           </>
         )}
+      </section>
+
+      <section>
+        <h3>Clips</h3>
+        {desktopClips && (
+          <>
+            <label class="check">
+              <input type="checkbox" checked={s.clips} onChange={(e) => updateSettings({ clips: e.currentTarget.checked })} /> Record clips of my games
+            </label>
+            {s.clips && (
+              <>
+                <label class="check">
+                  <input type="checkbox" checked={s.clipMic} onChange={(e) => updateSettings({ clipMic: e.currentTarget.checked })} /> Include my microphone
+                </label>
+                <p class="muted">📼 or Ctrl+Shift+S saves the last 30 seconds: your screen and everything you hear, including friends' voices.</p>
+                <button onClick={() => desktopClips!.openFolder()}>Open clips folder</button>
+              </>
+            )}
+          </>
+        )}
+        <label class="check">
+          <input type="checkbox" checked={s.clipCamera} onChange={(e) => updateSettings({ clipCamera: e.currentTarget.checked })} /> Let friends' clips include my camera
+        </label>
+        <p class="muted">Your camera stays on while a friend is recording. They only get it when they save a clip.</p>
       </section>
 
       <section>

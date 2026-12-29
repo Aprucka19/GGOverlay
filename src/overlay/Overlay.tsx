@@ -22,6 +22,7 @@ import './winecraft.css'
 import { defaults } from '../app/store'
 import { integration } from '../core/integrations'
 import { DrinkCams } from '../cams/DrinkCams'
+import { ClipButtons } from '../clips/ClipControls'
 import { SpotifyPanel } from '../spotify/SpotifyPanel'
 
 const SIDE_WIDTH = 320
@@ -147,10 +148,19 @@ export function Overlay() {
   // Offsets are measured from the chosen corner, so the drag direction depends on which one it is.
   const right = s.corner.endsWith('r')
   const bottom = s.corner.startsWith('b')
+  // The strip is as wide as what is in it, so it is measured to keep all of it on screen.
+  const panel = useRef<HTMLDivElement>(null)
+  const [measured, setMeasured] = useState(0)
+  const stripMax = Math.min(s.stripMax, Math.floor((innerWidth - 8) / s.scale))
+  const stripWidth = Math.min(stripMax, Math.max(spot.barWidth, measured))
   // A designed game rests as a strip and opens downwards from the same spot.
-  const bar = spot.bar && place(spot.bar, area, { width: (mode === 'locked' || arranging ? spot.barWidth : spot.width) * s.scale, height: BAR_HEIGHT }, view)
+  const bar = spot.bar && place(spot.bar, area, { width: (mode === 'locked' || arranging ? stripWidth : spot.width) * s.scale, height: BAR_HEIGHT }, view)
   // While arranging, show it as it rests.
   const strip = !!bar && (mode === 'locked' || arranging)
+  useLayoutEffect(() => {
+    const width = strip ? panel.current?.offsetWidth : 0
+    if (width && width !== measured) setMeasured(width)
+  })
 
   // Never let the panel hang off the screen, however the offsets were saved.
   const maxOffsetX = Math.max(0, innerWidth - s.width * s.scale)
@@ -184,7 +194,7 @@ export function Overlay() {
     // The centred strip grows both ways, so it follows the pointer at twice the rate.
     if (bar) {
       const key = strip ? 'barWidth' : 'width'
-      const from = spot[key]
+      const from = strip ? stripWidth : spot.width
       return (dx) => arrange({ [key]: clamp(Math.round(from + (2 * dx) / s.scale), 260, Math.floor(innerWidth / s.scale)) })
     }
     const width = s.width
@@ -204,6 +214,7 @@ export function Overlay() {
           ⏳ {sum(waiting) || ''}
         </button>
       )}
+      <ClipButtons />
       <button class={side === 'sounds' ? 'primary' : ''} data-direct data-opens aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
         🔊
       </button>
@@ -217,11 +228,12 @@ export function Overlay() {
   return (
     <div class={`hud ${mode} ${designFor(game) ? `theme-${game}` : ''} ${arranging ? 'arranging' : ''}`} style={{ '--accent': s.accent }} onClick={(e) => e.target === e.currentTarget && go('locked')}>
       <div
+        ref={panel}
         class={`panel ${bottom && !bar ? 'bottom' : ''} ${bar ? 'topbar' : ''} ${strip ? 'strip' : ''}`}
         data-hit
         style={
           bar
-            ? { left: `${bar.left}px`, top: `${bar.top}px`, transform: `translateX(-50%) scale(${s.scale})`, transformOrigin: 'top center', width: `${strip ? spot.barWidth : spot.width}px`, maxHeight: `${Math.max(160, (innerHeight - bar.top - 8) / s.scale)}px`, opacity: strip ? s.opacity : 1 }
+            ? { left: `${bar.left}px`, top: `${bar.top}px`, transform: `translateX(-50%) scale(${s.scale})`, transformOrigin: 'top center', ...(strip ? { width: 'max-content', minWidth: `${Math.min(spot.barWidth, stripMax)}px`, maxWidth: `${stripMax}px` } : { width: `${spot.width}px` }), maxHeight: `${Math.max(160, (innerHeight - bar.top - 8) / s.scale)}px`, opacity: strip ? s.opacity : 1 }
             : { ...position, width: `${s.width}px`, maxHeight: `${Math.max(160, (innerHeight - s.offsetY - 8) / s.scale)}px`, height: s.height && awake ? `${s.height}px` : undefined, opacity: mode === 'locked' ? s.opacity : 1 }
         }
       >
@@ -317,7 +329,7 @@ export function Overlay() {
           data-direct
           style={
             strip
-              ? { left: `${clamp(bar!.left + (spot.barWidth * s.scale) / 2 - SIDE_WIDTH, 8, innerWidth - SIDE_WIDTH - 8)}px`, top: `${bar!.top + BAR_HEIGHT * s.scale + 4}px`, maxHeight: `${Math.max(160, innerHeight / 2)}px` }
+              ? { left: `${clamp(bar!.left + (stripWidth * s.scale) / 2 - SIDE_WIDTH, 8, innerWidth - SIDE_WIDTH - 8)}px`, top: `${bar!.top + BAR_HEIGHT * s.scale + 4}px`, maxHeight: `${Math.max(160, innerHeight / 2)}px` }
               : bar
               ? { left: `${clamp(bar.left + (spot.width * s.scale) / 2 + 8, 0, innerWidth - SIDE_WIDTH)}px`, top: `${bar.top}px`, maxHeight: `${Math.max(160, innerHeight - bar.top - 8)}px` }
               : { left: `${sideLeft}px`, [bottom ? 'bottom' : 'top']: `${s.offsetY}px`, maxHeight: `${Math.max(160, innerHeight - s.offsetY - 8)}px` }

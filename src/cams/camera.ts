@@ -8,9 +8,9 @@ export const VIDEO = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate:
 export const MEETING_VIDEO = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20, max: 24 } }
 
 /** getUserMedia, once the system has agreed. A refusal reads the same as the browser's own. */
-export async function openCamera(deviceId: string) {
+export async function openCamera(deviceId: string, size: MediaTrackConstraints = VIDEO) {
   if (desktop && !(await desktop.cameraAccess())) throw new DOMException('refused', 'NotAllowedError')
-  return navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...VIDEO, deviceId: { exact: deviceId } } : VIDEO, audio: false })
+  return navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...size, deviceId: { exact: deviceId } } : size, audio: false })
 }
 
 export const BLOCKED = 'Camera blocked. Allow it for GGOverlay in your system privacy settings, then restart.'

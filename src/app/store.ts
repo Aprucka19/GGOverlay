@@ -73,10 +73,17 @@ export interface Settings {
   cameras: 'off' | 'watch' | 'share'
   /** Which camera to send, by its id on this device; '' is the system's default. */
   cameraId: string
+  /** Keep the last 30 seconds of my game, to save as a clip (desktop). */
+  clips: boolean
+  clipMic: boolean
+  /** Let a friend's clip have my camera, which stays on while they record. */
+  clipCamera: boolean
   /** STUN and TURN servers for the cameras. */
   ice: RTCIceServer[]
   /** Camera tile width in pixels, and the strip's opacity in the overlay. */
   camSize: number
+  /** The widest the strip at the top of a designed game's overlay may grow to fit everyone. */
+  stripMax: number
   camOpacity: number
   /** How much of the screen a meeting takes over the game: 0 tucked in a corner, 3 all of it. */
   meetingSize: number
@@ -108,8 +115,12 @@ export const defaults: Settings = {
   wiggle: true,
   cameras: 'off',
   cameraId: '',
+  clips: false,
+  clipMic: true,
+  clipCamera: false,
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
   camSize: 212,
+  stripMax: 1200,
   camOpacity: 1,
   meetingSize: 1,
   popupSeconds: 10,
@@ -126,6 +137,7 @@ export const loadSettings = (): Settings => {
 /** Smallest, largest and step of each adjustable number. */
 export const LIMITS = {
   camSize: [96, 320, 4],
+  stripMax: [700, 1900, 20],
   camOpacity: [0.3, 1, 0.05],
   meetingSize: [0, 3, 1],
   popupSeconds: [3, 30, 1],
@@ -139,12 +151,12 @@ export const saveHistory = (h: History) => write('history', h)
 
 /** Sizes and positions of everything on the overlay back to how they shipped. */
 export const resetLayout = (s: Settings): Settings => {
-  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, meetingSize, popupScale } = defaults
-  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, meetingSize, popupScale }
+  const { layouts, corner, offsetX, offsetY, width, height, scale, camSize, stripMax, meetingSize, popupScale } = defaults
+  return { ...s, layouts, corner, offsetX, offsetY, width, height, scale, camSize, stripMax, meetingSize, popupScale }
 }
 
 /** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */
-export const resetSettings = ({ cameras, cameraId, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, cameraId, game, relays, sources, ice })
+export const resetSettings = ({ cameras, cameraId, clips, clipMic, clipCamera, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, cameraId, clips, clipMic, clipCamera, game, relays, sources, ice })
 export const saveSettings = (s: Settings) => write('settings', s)
 
 export interface LastRoom {

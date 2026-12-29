@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell, systemPreferences } = require('electron')
+const { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell, systemPreferences } = require('electron')
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
@@ -6,6 +6,7 @@ const resume = require('./resume.cjs')
 const { createLog, createLimit } = require('./faults.cjs')
 const detect = require('./detect/index.cjs')
 const spotify = require('./spotify.cjs')
+const clips = require('./clips.cjs')
 
 const page = path.join(__dirname, '..', 'dist', 'index.html')
 const icon = path.join(__dirname, '..', 'dist', 'icon.png')
@@ -290,6 +291,7 @@ else {
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
     spotify.register(ipcMain, { shell, clipboard })
+    clips.register({ app, ipcMain, desktopCapturer, globalShortcut, screen, shell, main: () => main, overlay: () => overlay, quiet, note })
     ipcMain.on('overlay:arrange', () => command('arrange'))
     ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
