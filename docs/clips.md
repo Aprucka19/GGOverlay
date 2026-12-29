@@ -34,6 +34,15 @@ Everyone else just opens the shared folder. If the folder cannot be used when a 
 instance because the drive app is not running, the clip goes to `Videos\GGOverlay Clips` and a note
 says so. Clips take up the folder owner's storage, at about 20 to 40 MB each.
 
+## macOS
+
+Sharing a camera into someone else's clip is the same everywhere. Recording on a Mac is limited, and
+has not been tried on one:
+
+- What the computer plays is not captured, so friends' voices are missing; only your microphone is.
+- The app does not ask for the screen recording permission. Recording may fail until it is allowed in
+  System Settings → Privacy & Security.
+
 ## Trying the layout alone
 
 With a game hosted, `npm run fake-friends -- <game code>` adds three pretend players with
