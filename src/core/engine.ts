@@ -148,7 +148,7 @@ function fire(state: GameState, rule: Rule, targetId: string | undefined, now: n
   // {drink} shows the base amount for group rules; each screen also shows that player's own share.
   const amount = rule.type === 'one' ? sips[target!.id] : rule.sips
   const message = fillMessage(rule.message, target?.name ?? 'Everyone', describeSips(amount))
-  return record(cooled, now, { kind: 'rule', message, sips, ...(detected && { auto: true }) })
+  return record(cooled, now, { kind: 'rule', why: rule.event ?? rule.type, message, sips, ...(detected && { auto: true }) })
 }
 
 function convene(state: GameState, now: number, meeting: Omit<Meeting, 'id' | 'votes' | 'startedAt'>): GameState {
@@ -172,7 +172,7 @@ function settle(state: GameState, now: number, online: string[]): GameState {
   if (!meeting || !accused || !guilty) return state
   const closed = { ...state, meeting: undefined }
   const sips = scaled(meeting.sips, accused)
-  return record(closed, now, { kind: 'rule', message: 'The team has spoken.', sips: { [accused.id]: sips } })
+  return record(closed, now, { kind: 'rule', why: 'meeting', message: 'The team has spoken.', sips: { [accused.id]: sips } })
 }
 
 /** Another device sends this, so keep only what we know, at a sensible size. */

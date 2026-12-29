@@ -71,6 +71,8 @@ export interface GameEvent {
   sips: Record<string, number>
   /** 'meeting': one was called. The meeting itself is on screen, so it is not announced as well. */
   kind: 'rule' | 'finish' | 'pace' | 'info' | 'meeting' | 'resume' | 'glass'
+  /** For 'rule': what set it off, or the type of a rule called by hand. Picks the drawing beside it. */
+  why?: string
   /** For 'resume': who is drinking after all, and what the drink was for. */
   by?: string
   reason?: string

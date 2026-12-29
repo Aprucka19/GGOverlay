@@ -354,7 +354,8 @@ export function Overlay() {
 
       <Popups arranging={arranging} spot={spot.news ?? DEFAULT_NEWS} area={area} many={cards.length > 1} move={(news) => arrange({ news })}>
         {cards.length === 0 ? null : cards.length === 1 ? (
-          <div key={cards[0].seq} class={app.meId in cards[0].sips ? 'mine' : 'other'} style={{ zoom: s.popupScale }} data-hit>
+          <div key={cards[0].seq} class={look(cards[0], app.meId)} style={{ zoom: s.popupScale }} data-hit>
+            <i class="art" aria-hidden="true" />
             <strong>{headline(cards[0], snap!.game.players, app.meId)}</strong>
             <span>{reason(cards[0], app.meId)}</span>
             <p class="row">{answers(cards[0])}</p>
@@ -367,7 +368,8 @@ export function Overlay() {
             </p>
             <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
               {cards.map((e) => (
-                <li key={e.seq} class={app.meId in e.sips ? 'mine' : 'other'}>
+                <li key={e.seq} class={look(e, app.meId)}>
+                  <i class="art" aria-hidden="true" />
                   <strong>{headline(e, snap!.game.players, app.meId)}</strong>
                   <span>{reason(e, app.meId)}</span>
                   <p class="row">{answers(e)}</p>
@@ -380,6 +382,9 @@ export function Overlay() {
     </div>
   )
 }
+
+/** Whose notice it is, and what it is about, for the themes to draw. */
+const look = (e: GameEvent, meId: string) => `${meId in e.sips ? 'mine' : 'other'} why-${(e.kind === 'rule' && e.why) || e.kind}`
 
 /**
  * Keyboard rule picker. A number picks the rule then the player; Shift+number picks the player first.

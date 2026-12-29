@@ -158,6 +158,8 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 .splash > div { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(720px, 86vw); padding: 12px 26px; background: rgb(14 16 22 / .88); border: 2px solid var(--accent); border-radius: 18px; font-size: 1.4rem; animation: rise .25s ease-out; }
 .splash strong { font-size: 2.6rem; line-height: 1.1; color: var(--accent); }
 .splash .mine strong { font-size: 4rem; }
+/* Only a theme with drawings shows one. */
+.splash .art { display: none; }
 .splash button { pointer-events: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

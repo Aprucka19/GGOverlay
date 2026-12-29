@@ -1,8 +1,9 @@
 /*
  * The Winecraft look, after the team's hand-drawn rulebook: kraft cover, green spine, lined cream
  * paper and black ink, with the dragon's purple, lava orange and creeper green for accents.
- * Drawn in CSS; nothing is taken from Minecraft.
+ * The lettering and the drawings are traced from that book; nothing is taken from Minecraft.
  */
+@font-face { font-family: Winecraft; src: url('./winecraft/hand.woff'); size-adjust: 118%; }
 .theme-minecraft {
   --kraft: #b49d80;
   --spine: #6da962;
@@ -41,12 +42,40 @@
 .theme-minecraft .arrange-bar { background: var(--kraft); color: var(--ink); border: 3px solid var(--ink); }
 .theme-minecraft .zone { color: #fff; }
 
-/* Notices are torn from the same notebook. Mine is underlined in blood, like "Death" in the book. */
-.theme-minecraft .splash > div:not(.several), .theme-minecraft .splash .stack li { background: repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px); }
-.theme-minecraft .splash strong { color: var(--ink); }
-.theme-minecraft .splash .mine strong { font-size: 2.6rem; color: var(--blood); text-decoration: underline double; text-underline-offset: 6px; }
-.theme-minecraft .splash .mine { border-color: var(--blood); }
+/* Small capitals need more size than small letters do. */
+.theme-minecraft small, .theme-minecraft .muted { font-size: max(.95em, 14px); }
+.theme-minecraft .cams small { font-size: .85em; }
+.theme-minecraft .cams.column li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/*
+ * Notices are torn from the same notebook: lined paper, a frame gone over twice with the pen, and a
+ * drawing for what happened. Mine is underlined twice, like "Death" in the book.
+ */
+.theme-minecraft .splash > div:not(.several), .theme-minecraft .splash .stack li { position: relative; background: repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px); border-color: transparent; box-shadow: none; }
+.theme-minecraft .splash > div:not(.several) { min-height: 128px; max-width: min(860px, 86vw); text-wrap: balance; justify-content: center; padding: 14px 34px 16px 142px; }
+.theme-minecraft .splash > div:not(.several)::before, .theme-minecraft .splash > div:not(.several)::after, .theme-minecraft .splash .stack li::before { content: ''; position: absolute; inset: -4px; border: 3px solid var(--ink); border-radius: 4px; pointer-events: none; filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='w' x='-5%25' y='-20%25' width='110%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='2' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='9' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#w"); }
+.theme-minecraft .splash > div:not(.several)::after { inset: -5px -3px -3px -6px; border-width: 1.5px; filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='w' x='-5%25' y='-20%25' width='110%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='2' seed='11'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='16' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#w"); }
+.theme-minecraft .splash strong { color: var(--ink); font-weight: 400; }
+.theme-minecraft .splash .mine strong { font-size: 2.7rem; padding-bottom: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23f39a21' stroke-width='3' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M3 5C60 2 120 5 180 3S270 5 297 2'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M8 11C70 9 150 12 210 9S280 11 291 10'/%3E%3C/g%3E%3C/svg%3E") bottom / 100% 12px no-repeat; }
 .theme-minecraft .splash .stack li strong, .theme-minecraft .splash .stack li.mine strong { font-size: 1.35rem; }
+.theme-minecraft .splash .stack li.mine strong { justify-self: start; padding-bottom: 9px; background-size: 100% 8px; }
+/* The list scrolls, so their frames have to stay inside it. */
+.theme-minecraft .splash .stack { width: min(580px, 90vw); }
+.theme-minecraft .splash .stack li, .theme-minecraft .splash .stack li.mine { padding: 12px 18px 12px 78px; border-color: transparent; background-clip: padding-box; }
+.theme-minecraft .splash .stack li::before { inset: 1px; }
+.theme-minecraft .splash .stack li.mine::before { border-color: var(--lava); }
+.theme-minecraft .splash .art { display: block; position: absolute; left: 18px; top: 50%; width: 108px; height: 104px; transform: translateY(-50%); background: var(--art) center / contain no-repeat; }
+.theme-minecraft .splash .stack li .art { left: 12px; width: 50px; height: 50px; }
+.theme-minecraft { --art: url('./winecraft/bottle.svg'); }
+.theme-minecraft .why-death { --art: url('./winecraft/skull.svg'); }
+.theme-minecraft .why-murder { --art: url('./winecraft/sword.svg'); }
+.theme-minecraft .why-nether-death { --art: url('./winecraft/head.svg'); }
+.theme-minecraft .why-first-advancement { --art: url('./winecraft/pickaxe.svg'); }
+.theme-minecraft .why-all { --art: url('./winecraft/jug.svg'); }
+.theme-minecraft .why-glass, .theme-minecraft .why-pace { --art: url('./winecraft/spill.svg'); }
+.theme-minecraft .why-info { --art: url('./winecraft/dragon.svg'); }
+/* The same bottle stands in where there is no camera. */
+.theme-minecraft .nocam i { font-size: 0; width: 60%; flex: 0 1 62px; background: url('./winecraft/bottle.svg') center / contain no-repeat; }
+.theme-minecraft .cams.column .nocam:has(.camera-on) i { flex-basis: 40px; }
 .theme-minecraft .splash .tally { background: var(--kraft); color: var(--ink); border: 3px solid var(--ink); }
 .theme-minecraft .splash { z-index: 3; }
 
