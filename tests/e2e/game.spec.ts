@@ -95,6 +95,22 @@ test('the overlay window mirrors the game and its palette fires rules', async ({
   const overlay = await context.newPage()
   await overlay.goto(`/?view=overlay&${RELAY}`)
   await expect(overlay.locator('.scores li')).toContainText(['Ola'])
+
+  // The boxes for sounds and music open on every system, stay while used, and close on a click elsewhere.
+  const side = overlay.locator('.panel.side')
+  for (const name of ['Soundboard', 'Spotify']) {
+    await overlay.getByRole('button', { name }).click()
+    await expect(side).toBeVisible()
+    await side.click({ position: { x: 6, y: 6 } })
+    await expect(side).toBeVisible()
+    await overlay.mouse.click(640, 600)
+    await expect(side).toHaveCount(0)
+  }
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
+  await overlay.getByRole('button', { name: 'Spotify' }).click()
+  await expect(side).toContainText('Start a Jam')
+  await overlay.getByRole('button', { name: 'Spotify' }).click()
+  await expect(side).toHaveCount(0)
 })
 
 test('turn a chatbot reply into a ruleset', async ({ page }) => {

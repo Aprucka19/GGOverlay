@@ -48,12 +48,12 @@ For Slay the Spire 2 (measured on a 16:9 combat screen):
   top bar. Waking it opens the full panel downwards, over the game.
 - Drink videos: a column down the left edge, under the relics and left of the characters. The
   pictures shrink as more people drink, and each shows the sips that player still owes.
-- Announcements: mid-screen. What you owe stacks there, newest first, until you answer each with
-  **Done** or **Wait**; waiting drinks leave the middle of the screen for a ⏳ counter beside the sound buttons, which opens them.
-  **Resume** there (or on the game screen) puts the notice and your camera back up, and tells everyone. A camera left unanswered
-  comes down after a minute or so, and the drink moves to waiting. Other players' penalties are
-  news with **Got it**, and time out. Undo is in the opened panel, over the last 15 entries.
-- The sound and music buttons on the strip, the buttons on notices and Done on a video take a click
+- Announcements: mid-screen, newest first, yours included. **Got it** closes one, and they time out.
+- **Done** and **Wait** are only under your own camera, below the picture, which stays until you press one. Each
+  covers everything you owe at that moment. Waiting drinks go to a ⏳ counter beside the sound buttons, which opens them.
+  **Resume** there (or on the game screen) puts your camera back up, and tells everyone. A camera left unanswered
+  comes down after a minute or so, and the drink moves to waiting. Undo is in the opened panel, over the last 15 entries.
+- The sound and music buttons on the strip, the buttons on notices, and Done and Wait under a video take a click
   without waking the overlay. A list long enough to scroll takes the mouse as a whole.
 - Its look (`sts2.css`) is drawn in CSS; no game art or fonts are used.
 
@@ -67,24 +67,31 @@ The design assumes the game is full screen. In a window, drag the pieces into pl
 
 The game writes every chat line to `logs/latest.log`, and deaths and advancements are chat lines, so
 the log is all that is read; no mod is needed. Lines typed by players are told apart from the game's
-own and ignored. Each computer reports only its own player. The game must be in English.
+own and ignored. Each computer reports only its own player. The game must be in English with chat
+shown; the connection says so when it is not. The game begins a new log at midnight without saying who
+is playing, so the name is then taken from the logs before it.
 
 | Event | From |
 |---|---|
 | Dies | the death message |
-| Murders a teammate | the victim's death message, reported by the murderer's computer. The victim's own death is then left out, if the murderer is connected |
-| First to an advancement | the advancement message; the host remembers who was first for the whole game |
+| Murders a teammate | the victim's death message, reported by the murderer's computer. The victim's own death is then left out, if the murderer is connected and has GGOverlay running |
+| First to an advancement | the advancement message; the host remembers who was first for the whole game. Someone who had it earlier in the same chat counts as first, even without GGOverlay |
 | Dies in the Nether | the server add-on |
 
 Chat does not say where somebody died. `integrations/minecraft/winecraft-datapack` is a small data
 pack that does: copy it into the server world's `datapacks` folder and run `/reload`. Without it a
 Nether death counts as an ordinary one.
 
+**Tests.** All 104 death messages in the 26.4.1 language file were run through the reader.
+`tests/unit/minecraft-night.test.ts` plays whole evenings: four players' logs, four detectors, the real
+ruleset, with midnights and restarts, against totals worked out separately from the rulebook.
+`tests/unit/random.test.ts` does the same kind of thing to the game's state, the Slay the Spire log and the room.
+
 ## Empty glasses
 
 With `"pace": { "minutes": 30, "sips": 20, "glass": true }` the timed check asks for an empty glass, not
 a new drink: totals are rounded up to the next whole glass (20 sips), and to at least what the pace
-asks for since the last check, so nobody drinks ahead. Drinks already owed or waiting count as part of it, and Done clears them all.
+asks for since the last check, so nobody drinks ahead. Checks missed while the host's computer was asleep are not made up for. Drinks already owed or waiting count as part of it, and Done clears them all.
 
 **⏸ Pause** asks the team for a break, in a meeting. If everyone agrees the clock stops, until a second vote starts
 it again from where it was. Deaths and other rules still count during a break.
@@ -140,7 +147,7 @@ HP watcher from monster-move lines, and campfire heals from the save.
 |---|---|---|---|
 | r0 dies in a fight | log | both | Replayed. Live, giving up a run fired it wrongly, and so did abandoning an old one from the main menu; both fixed, not retried live. The last player to fall gets no death line, so losing the encounter counts too |
 | r1 loses 20+ HP in one enemy turn | screen + log | both, Mac only | **Experimental.** Live with the threshold lowered to 5 (a 6 HP hit fired). Misses damage taken outside the enemy turn (by design) |
-| r2 finishes a fight without losing HP | save | host | Matches run history's meaning (`damage_taken` 0). Unverified that the save already holds the fight's figure when the win is logged |
+| r2 finishes a fight without losing HP | save | host | Matches run history's meaning (`damage_taken` 0). Live, for both players: the save is written about a second before the win is logged. A save older than 30 s is ignored |
 | r3 uses a potion | log | both | Good. Replayed, exact. Live |
 | r4 heals at a campfire | log | both | Good. Replayed, exact |
 | r5 loses rock-paper-scissors | log + save | host | **Unverified.** The session had no contested relic. The log shows the contest; only the save shows who won |
@@ -151,8 +158,9 @@ HP watcher from monster-move lines, and campfire heals from the save.
 | r10 run ends | log | both | Good. Replayed, exact. Live. A run abandoned while playing counts; one abandoned from the main menu does not |
 
 The joining player's machine writes no run save in co-op (read from the game's code, not tried),
-so r2, r5 and r7 come from the host. The host can tick "also report my teammate's" to cover them;
-that works only with exactly two players.
+so r2, r5 and r7 come from the host, for both players once the teammate has connected the game too.
+For a teammate who has not, the host can tick the option to report them. Either way it works only with
+exactly two players in the room; with more, only the host's own are noticed.
 
 Other limits:
 
@@ -184,7 +192,8 @@ Other limits:
 3. List it in `SOURCES` in `desktop/detect/index.cjs`, and its process names in `PROCESSES`.
 4. Add the game and its events to `INTEGRATIONS` in `src/core/integrations.ts`. Mark table events
    and anything needing the screen or the run host, and note how far each has been tested.
-5. Ship a built-in ruleset for it in `rulesets/` (`node scripts/build-rulesets.mjs` reindexes), add
+5. Follow [making-rules.md](making-rules.md): every event needs real examples and look-alikes, or the tests fail.
+6. Ship a built-in ruleset for it in `rulesets/` (`node scripts/build-rulesets.mjs` reindexes), add
    tests, verify against the running game, then release with a new version number.
 
 For a screen-only game the source takes a capture region (fractions of the display) and reads

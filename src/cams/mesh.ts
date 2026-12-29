@@ -167,10 +167,12 @@ export function createMesh(opts: MeshOptions) {
       links.forEach((link) => void attach(link).catch((e) => console.warn('camera link', e)))
       post({ from: me, k: 'live', live: !!track })
     },
-    /** One entry per other player, preferring a device whose camera is on. */
+    /** One entry per other player, preferring a device whose camera is on, then one still connected: an app
+     *  that restarted leaves its old link behind for a while. */
     peers(): Map<string, Peer> {
       const out = new Map<string, Peer>()
-      for (const link of links.values()) if (!out.get(link.player)?.live) out.set(link.player, link)
+      const rank = (p?: Peer) => (p ? 1 + (p.live ? 2 : 0) + (p.connected ? 1 : 0) : 0)
+      for (const link of links.values()) if (rank(link) >= rank(out.get(link.player))) out.set(link.player, link)
       return out
     },
     close() {

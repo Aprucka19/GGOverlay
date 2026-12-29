@@ -80,7 +80,9 @@ describe('pending drinks', () => {
     const late = tick(g, 1000 + patienceMs(3), ids)
     expect(up(late)).toEqual({}) // cameras come down
     expect(late.rounds).toHaveLength(1) // but it is still owed
-    expect(up(tick(g, 2000, ['a', 'b', 'c']))).toEqual({ a: true, b: true, c: true, d: false })
+    const without = tick(g, 2000, ['a', 'b', 'c'])
+    expect(up(without)).toEqual({ a: true, b: true, c: true })
+    expect(without.rounds![0]).toMatchObject({ later: ['d'], done: [] }) // a dropped connection settles nothing
     expect(up(tick(g, 2000, []))).toEqual({})
   })
 

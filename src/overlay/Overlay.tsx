@@ -22,7 +22,6 @@ import './winecraft.css'
 import { defaults } from '../app/store'
 import { integration } from '../core/integrations'
 import { DrinkCams } from '../cams/DrinkCams'
-import { spotify } from '../spotify/api'
 import { SpotifyPanel } from '../spotify/SpotifyPanel'
 
 const SIDE_WIDTH = 320
@@ -74,7 +73,10 @@ export function Overlay() {
       desktop?.onCommand((cmd) => {
         // The main process already handles the mouse for these two.
         if (cmd === 'hover') setMode((m) => (m === 'locked' ? 'hover' : m))
-        else if (cmd === 'passive') setMode('locked')
+        else if (cmd === 'passive') {
+          setSide('')
+          setMode('locked')
+        }
         // The mouse left the buttons that work without waking: put away what they opened.
         else if (cmd === 'away') setMode((m) => (m === 'locked' && setSide(''), m))
         else if (cmd === 'palette') go('palette')
@@ -83,6 +85,14 @@ export function Overlay() {
       }),
     [],
   )
+
+  // A click anywhere else closes the open box, as with any menu. Its own buttons toggle it themselves.
+  useEffect(() => {
+    if (!side) return
+    const outside = (e: PointerEvent) => !(e.target as Element).closest?.('.panel.side, [data-opens]') && setSide('')
+    addEventListener('pointerdown', outside, true)
+    return () => removeEventListener('pointerdown', outside, true)
+  }, [side])
 
   const { events, dismiss } = useAnnouncements(
     snap?.game.log,
@@ -98,7 +108,7 @@ export function Overlay() {
     const list = stack.current
     setScrolls(!!list && list.scrollHeight > list.clientHeight + 1)
   })
-  // What I owe stays up until Done or Wait; everyone else's penalties are news that times out.
+  // Every penalty is news that times out. Mine are answered under my camera, which stays until they are.
   const rounds = snap?.game.rounds ?? []
   const lined = rounds
     .filter((r) => r.drinkers.includes(app.meId) && !r.done.includes(app.meId))
@@ -108,18 +118,10 @@ export function Overlay() {
   const waiting = lined.filter((d) => d.later).map((d) => d.e)
   // With the drink check off there are no rounds, so my own penalties are news like the rest.
   const checking = snap?.game.options?.drinkCheck !== false
-  const others = events.filter((e) => !checking || !(app.meId in e.sips)).reverse()
-  const cards = [...now, ...others].sort((a, b) => b.seq - a.seq)
+  const cards = events.filter((e) => !checking || !(app.meId in e.sips) || now.includes(e)).reverse()
+  const owed = cards.filter((e) => now.includes(e))
   const sum = (list: GameEvent[]) => list.reduce((total, e) => total + (e.sips[app.meId] ?? 0), 0)
-  const answers = (e: GameEvent) =>
-    checking && app.meId in e.sips ? (
-      <>
-        <button class="primary" data-direct onClick={() => act({ type: 'done', seq: e.seq })}>Done</button>
-        {e.kind !== 'glass' && <button data-direct onClick={() => act({ type: 'wait', seq: e.seq })}>Wait</button>}
-      </>
-    ) : (
-      <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
-    )
+  const gotIt = (e: GameEvent) => <button class="primary" data-direct onClick={() => dismiss(e.seq)}>Got it</button>
 
   // Tell the main process where the boxes are whenever they move.
   const sent = useRef('')
@@ -130,7 +132,8 @@ export function Overlay() {
         .filter((r) => r.width > 0)
         .map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }))
     // `direct` boxes take clicks as soon as the mouse is on them; the rest need the overlay woken.
-    const areas = { rects: boxes('[data-hit]'), direct: boxes('[data-direct]'), wiggle: s.wiggle, hold: anyDrag() }
+    // `menu`: a box is open, and a click outside it has to reach us to close it.
+    const areas = { rects: boxes('[data-hit]'), direct: boxes('[data-direct]'), wiggle: s.wiggle, hold: anyDrag(), menu: !!side }
     const json = JSON.stringify(areas)
     if (json !== sent.current) desktop?.setHitAreas(areas)
     sent.current = json
@@ -197,18 +200,17 @@ export function Overlay() {
   const media = snap && (
     <>
       {waiting.length > 0 && (
-        <button class={`later-count ${side === 'waiting' ? 'primary' : ''}`} data-direct aria-label={`${describeSips(sum(waiting))} waiting`} title={`${describeSips(sum(waiting))} waiting`} aria-expanded={side === 'waiting'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'waiting' ? '' : 'waiting')}>
+        <button class={`later-count ${side === 'waiting' ? 'primary' : ''}`} data-direct data-opens aria-label={`${describeSips(sum(waiting))} waiting`} title={`${describeSips(sum(waiting))} waiting`} aria-expanded={side === 'waiting'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'waiting' ? '' : 'waiting')}>
           ⏳ {sum(waiting) || ''}
         </button>
       )}
-      <button class={side === 'sounds' ? 'primary' : ''} data-direct aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
+      <button class={side === 'sounds' ? 'primary' : ''} data-direct data-opens aria-label="Soundboard" aria-expanded={side === 'sounds'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'sounds' ? '' : 'sounds')}>
         🔊
       </button>
-      {(spotify || snap.game.jam) && (
-      <button class={side === 'spotify' ? 'primary' : ''} data-direct aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
+      {/* Everywhere, not only where Spotify can be controlled: this is also where a Jam is shared. */}
+      <button class={side === 'spotify' ? 'primary' : ''} data-direct data-opens aria-label="Spotify" aria-expanded={side === 'spotify'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setSide(side === 'spotify' ? '' : 'spotify')}>
         🎵
       </button>
-      )}
     </>
   )
 
@@ -358,13 +360,13 @@ export function Overlay() {
             <i class="art" aria-hidden="true" />
             <strong>{headline(cards[0], snap!.game.players, app.meId)}</strong>
             <span>{reason(cards[0], app.meId)}</span>
-            <p class="row">{answers(cards[0])}</p>
+            <p class="row">{gotIt(cards[0])}</p>
           </div>
         ) : (
-          // Several stack up, newest first, each answered on its own. Undo lives in the opened panel.
+          // Several stack up, newest first. Undo lives in the opened panel.
           <div key="many" class="several" style={{ zoom: s.popupScale }}>
             <p class="tally" data-hit>
-              {sum(now) ? `You owe ${describeSips(sum(now))}` : `${others.length} new`}
+              {owed.length ? `You owe ${describeSips(sum(now))}` : `${cards.length} new`}
             </p>
             <ul class="stack" ref={stack} data-hit data-direct={scrolls || undefined}>
               {cards.map((e) => (
@@ -372,7 +374,7 @@ export function Overlay() {
                   <i class="art" aria-hidden="true" />
                   <strong>{headline(e, snap!.game.players, app.meId)}</strong>
                   <span>{reason(e, app.meId)}</span>
-                  <p class="row">{answers(e)}</p>
+                  <p class="row">{gotIt(e)}</p>
                 </li>
               ))}
             </ul>

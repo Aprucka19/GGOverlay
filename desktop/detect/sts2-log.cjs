@@ -31,20 +31,31 @@ const WON = /has won against encounter ENCOUNTER\.([A-Z0-9_]+?)\.(?: |$)/
 
 function createParser() {
   let localId = null
-  let at = '0.0.0'
-  let encounter = ''
-  let abandoned = false
-  let discarded = false // an old run thrown away from the main menu: not something that happened tonight
-  let step = 0
-  let votes = new Map()
-  let picks = new Map() // player -> index, for the current chest
-  let relics = new Map() // index -> relic id
-  let contested = new Set()
+  let at, encounter, step, votes, picks, relics, contested
+  let abandoned, discarded // an old run thrown away from the main menu: not something that happened tonight
   const counts = new Map()
   const count = (key) => {
     counts.set(key, (counts.get(key) ?? 0) + 1)
     return counts.get(key)
   }
+
+  /** Nothing of a room outlives it. */
+  function enter(place) {
+    at = place
+    votes = new Map()
+    picks = new Map() // player -> index, for the current chest
+    relics = new Map() // index -> relic id
+    contested = new Set()
+  }
+  /** Nor anything of a run, except who we are. */
+  function forget() {
+    enter('0.0.0')
+    counts.clear()
+    encounter = ''
+    step = 0
+    abandoned = discarded = false
+  }
+  forget()
 
   function push(line) {
     let m
@@ -52,21 +63,11 @@ function createParser() {
 
     if ((m = LOCATION.exec(line))) {
       const next = `${m[1]}.${m[2]}.${m[3]}`
-      if (next !== at) {
-        at = next
-        votes = new Map()
-        picks = new Map()
-        relics = new Map()
-        contested = new Set()
-      }
+      if (next !== at) enter(next)
       return []
     }
     if (line.includes('Embarking on a ')) {
-      counts.clear()
-      abandoned = discarded = false
-      votes = new Map()
-      step = 0
-      at = '0.0.0'
+      forget()
       return [{ type: 'run-start', at }]
     }
     if ((m = POTION.exec(line))) return [{ type: 'potion', player: m[1], at, n: count(`potion:${at}:${m[1]}`) }]
@@ -81,7 +82,7 @@ function createParser() {
     if ((m = VOTE.exec(line))) {
       const [, player, gen, col, row] = m
       // A single-player run logs no location, only the vote, which is the move itself.
-      if (player === '1' && gen !== undefined) at = `s${++step}.${col}.${row}`
+      if (player === '1' && gen !== undefined) enter(`s${++step}.${col}.${row}`)
       // Its votes never count as split. They must not linger either: this parser outlives the run and the log.
       if (player === '1') return []
       if (gen === undefined) votes.delete(player)
@@ -90,7 +91,9 @@ function createParser() {
     }
     if ((m = MOVE.exec(line))) {
       const chosen = `${m[1]},${m[2]}`
-      const cast = [...votes]
+      // Votes are numbered by move; only this move's count.
+      const latest = Math.max(...[...votes.values()].map((v) => +v.gen))
+      const cast = [...votes].filter(([, v]) => +v.gen === latest)
       votes = new Map()
       if (new Set(cast.map(([, v]) => v.coord)).size < 2) return []
       const to = `${at.split('.')[0]}.${m[1]}.${m[2]}`
@@ -99,6 +102,7 @@ function createParser() {
 
     if ((m = PICK.exec(line))) {
       if (+m[2] >= 0) picks.set(m[1], +m[2])
+      else picks.delete(m[1])
       return contest()
     }
     if ((m = PICKED.exec(line))) {
@@ -120,9 +124,10 @@ function createParser() {
     }
     if (ENEMY_MOVE.test(line)) return [{ type: 'enemy-move', at }]
     if (line.includes('Saved run history:')) {
+      const ended = { type: 'run-end', at }
       const old = discarded
-      if (old) abandoned = discarded = false
-      return old ? [] : [{ type: 'run-end', at }]
+      forget()
+      return old ? [] : [ended]
     }
     return []
   }

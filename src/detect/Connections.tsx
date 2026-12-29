@@ -8,6 +8,7 @@ import { desktop } from '../app/desktop'
 import { automaticRules, coveredRules, eventOf, integration, type Integration } from '../core/integrations'
 import type { Player, Ruleset } from '../core/types'
 import { detectApi } from './AutoDetect'
+import { coversMate } from './autofire'
 import { useConfig } from './config'
 import './detect.css'
 
@@ -67,7 +68,7 @@ export function Connections({ app }: { app: AppState }) {
   const total = automaticRules(ruleset).length
   return (
     <div class="connections">
-      <YourGame game={game} ruleset={ruleset} players={players.length} />
+      <YourGame game={game} ruleset={ruleset} players={players} meId={app.meId} />
       {players.find((p) => p.id === app.meId)?.link?.note?.includes('Screen Recording') && <OpenSettings pane="screen" />}
       <h3>At the table</h3>
       <ul class="plain people">
@@ -112,7 +113,7 @@ export function Connections({ app }: { app: AppState }) {
   )
 }
 
-function YourGame({ game, ruleset, players }: { game: Integration; ruleset: Ruleset; players: number }) {
+function YourGame({ game, ruleset, players, meId }: { game: Integration; ruleset: Ruleset; players: Player[]; meId: string }) {
   const [config, change] = useConfig()
   if (!detectApi)
     return <p class="notice">To have rules fire by themselves, open GGOverlay as the desktop app on the computer you play {game.name} on.</p>
@@ -137,7 +138,8 @@ function YourGame({ game, ruleset, players }: { game: Integration; ruleset: Rule
           <span>Also read my HP from the game window (experimental). Pictures are never saved or sent.</span>
         </label>
       )}
-      {connected && players === 2 && needs('run-host') && (
+      {/* Once the teammate connects as well, this happens by itself. */}
+      {connected && players.length === 2 && !coversMate(game.id, false, players, meId) && needs('run-host') && (
         <label class="check">
           <input type="checkbox" checked={config.mates} onChange={(e) => change({ mates: e.currentTarget.checked })} />
           <span>I host the co-op run: also report what only my computer can see about my teammate</span>

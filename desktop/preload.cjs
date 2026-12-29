@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   arrangeOverlay: () => ipcRenderer.send('overlay:arrange'),
   currentUpdate: () => ipcRenderer.invoke('update:current'),
   applyUpdate: () => ipcRenderer.send('update:apply'),
+  resuming: () => ipcRenderer.invoke('update:resuming'),
+  setInRoom: (open) => ipcRenderer.send('room:open', open),
   onUpdate(callback) {
     const listener = (_event, state) => callback(state)
     ipcRenderer.on('update:changed', listener)

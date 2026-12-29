@@ -1,5 +1,5 @@
 import { eventOf, typesFor } from '../core/integrations'
-import type { Action, GameState } from '../core/types'
+import type { Action, GameState, Player } from '../core/types'
 
 /** What a detector saw. `who` is relative to this machine's player. */
 export interface Detection {
@@ -12,13 +12,23 @@ export interface Detection {
   by?: string
 }
 
-/** The rules a detection fires: none unless the set in play is automatic for that game. */
-export function toActions(found: Detection, state: GameState, meId: string): Action[] {
+/**
+ * Whether this computer also reports what only it can see about the other player: in co-op, the host's
+ * save has both players' damage and curses. By itself once they have connected the same game; `asked` is
+ * for a teammate who has not.
+ */
+export function coversMate(game: string, asked: boolean, players: Player[], meId: string) {
+  const others = players.filter((p) => p.id !== meId)
+  return others.length === 1 && (asked || others[0].link?.game === game)
+}
+
+/** The rules a detection fires: none unless the set in play is automatic for that game. `online` is whose GGOverlay is running. */
+export function toActions(found: Detection, state: GameState, meId: string, online: string[] = state.players.map((p) => p.id)): Action[] {
   const { ruleset, players } = state
   let event = ruleset.game === found.game ? eventOf(found.game, found.type) : undefined
   const named = (id: string | undefined) => ruleset.rules.some((r) => r.event === id)
   // In a murder the murderer drinks, and their own computer reports it.
-  if (found.by && named('murder') && players.some((p) => p.id !== meId && p.link?.name === found.by)) return []
+  if (found.by && named('murder') && players.some((p) => p.id !== meId && p.link?.name === found.by && p.link?.state === 'connected' && online.includes(p.id))) return []
   if (event?.otherwise && !named(event.id)) event = eventOf(found.game, event.otherwise)
   if (!event) return []
   // "The teammate" only means someone in particular at a table of two.

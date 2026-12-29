@@ -182,23 +182,28 @@ test('Slay the Spire gets a wide strip up top that opens out, and pieces can be 
   await overlay.locator('.player').click()
   await expect(overlay.locator('.splash strong')).toBeVisible()
   if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/notice.png` })
-  // A second penalty stacks, and each is answered on its own. Undo is in the panel, not here.
+  // A second penalty stacks. Both are answered under my camera, never here. Undo is in the panel, not here.
   await overlay.getByRole('button', { name: /Gets a curse/ }).click()
   await overlay.locator('.player').click()
   const cards = overlay.locator('.splash .stack li')
   await expect(cards).toHaveCount(2)
   await expect(overlay.locator('.splash .tally')).toContainText('You owe 4 sips')
   await expect(overlay.locator('.splash').getByRole('button', { name: 'Undo' })).toHaveCount(0)
-  await cards.last().getByRole('button', { name: 'Wait' }).click()
-  // One left to drink: back to the single banner, with nothing about the waiting one in it.
-  await expect(cards).toHaveCount(0)
-  await expect(overlay.locator('.splash > div')).toHaveCount(1)
+  await expect(overlay.locator('.splash').getByRole('button', { name: /Done|Wait/ })).toHaveCount(0)
+  const mine = overlay.locator('.cams li')
+  const picture = (await mine.locator('.nocam').boundingBox())!
+  for (const name of ['Done', 'Wait']) expect((await mine.getByRole('button', { name }).boundingBox())!.y).toBeGreaterThanOrEqual(picture.y + picture.height)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/stack.png` })
+  await mine.getByRole('button', { name: 'Wait' }).click()
+  // Both are put off, so neither the notices nor the camera stay.
+  await expect(overlay.locator('.splash')).toHaveCount(0)
+  await expect(overlay.locator('.cams')).toHaveCount(0)
   // What is waiting sits up by the overlay itself, not in the middle of the game.
-  await overlay.locator('.panel.topbar').getByRole('button', { name: '1 sip waiting' }).click()
-  await overlay.locator('.panel.side .waiting').getByRole('button', { name: 'Resume' }).click()
-  await expect(cards).toHaveCount(2)
+  await overlay.locator('.panel.topbar').getByRole('button', { name: '4 sips waiting' }).click()
+  await overlay.locator('.panel.side .waiting').getByRole('button', { name: 'Resume' }).first().click()
+  await expect(mine.getByRole('button', { name: 'Done' })).toBeVisible()
   await expect(overlay.locator('.panel.side')).toHaveCount(0)
-  await expect(overlay.locator('.later-count:visible')).toHaveCount(0)
+  await expect(overlay.locator('.later-count:visible')).toHaveCount(1)
   await expect(overlay.locator('.recent').getByRole('button', { name: 'Undo' }).first()).toBeVisible()
   // Drink videos are a column down the left edge, clear of the opened panel.
   const videoBox = (await overlay.locator('.cams.column').boundingBox())!

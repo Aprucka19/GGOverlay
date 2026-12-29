@@ -72,7 +72,8 @@ export interface SessionView {
 export const BEAT_MS = 6000
 export const OFFLINE_MS = 20_000
 const RETRY_MS = 2500
-const MAX_TRIES = 6
+/** Long enough to outlast a host who is restarting. */
+const MAX_TRIES = 14
 
 export interface SessionOptions {
   keys: RoomKeys
@@ -103,9 +104,14 @@ export function createSession(opts: SessionOptions) {
   const lastSeen = new Map<string, number>()
   const pending = new Map<string, { action: Action; at: number; tries: number }>()
 
+  /** On becoming host: whoever was here still is, until they have had time to say so. Otherwise their
+   *  drinks would be let go, and a vote would pass on the host's word alone. */
+  const expect = (ids: string[]) => ids.forEach((id) => lastSeen.set(id, now()))
+
   if (opts.host) {
     if ('resume' in opts.host) {
       const old = opts.host.resume
+      expect(old.online)
       snap = { ...old, epoch: old.epoch + 1, hostDevice: device }
     } else {
       snap = { game: newGame(opts.host.ruleset, now()), epoch: 1, rev: 0, hostDevice: device, online: [], done: [] }
@@ -359,6 +365,7 @@ export function createSession(opts: SessionOptions) {
     takeOver() {
       if (isHost || !snap) return
       isHost = true
+      expect(snap.online)
       pending.clear()
       snap = { ...snap, epoch: snap.epoch + 1, hostDevice: device }
       publish(snap.game)

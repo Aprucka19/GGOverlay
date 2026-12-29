@@ -29,6 +29,7 @@ let state = null // { version, mode, status: 'available' | 'downloading' | 'read
 let release = null
 let updater = null
 let publish = () => {}
+let leaving = () => ({}) // called as the app goes down for an update; says whether the overlay was up
 
 function set(next) {
   const fresh = next && next.version !== state?.version
@@ -100,8 +101,10 @@ async function reinstallMac() {
     rm -rf "$2.old" && mv "$2" "$2.old" || exit 1
     if ditto "$3" "$2"; then rm -rf "$2.old"; else rm -rf "$2"; mv "$2.old" "$2"; fi
     rm -rf "$4"
-    [ -n "$GG_NO_RELAUNCH" ] || open "$2"`
-  spawn('/bin/sh', ['-c', script, 'sh', String(process.pid), bundle, staged, work], { detached: true, stdio: 'ignore' }).unref()
+    # Behind the game when the overlay was over one.
+    [ -n "$GG_NO_RELAUNCH" ] || open $5 "$2"`
+  const { overlay } = leaving()
+  spawn('/bin/sh', ['-c', script, 'sh', String(process.pid), bundle, staged, work, overlay ? '-g' : ''], { detached: true, stdio: 'ignore' }).unref()
   app.quit()
 }
 
@@ -109,8 +112,10 @@ async function apply() {
   if (!state) return
   if (mode === 'page') return void shell.openExternal(PAGE)
   if (mode === 'restart') {
-    if (state.status === 'ready') updater.quitAndInstall()
-    return
+    if (state.status !== 'ready') return
+    leaving()
+    // Silently, and start again afterwards.
+    return updater.quitAndInstall(true, true)
   }
   if (state.status === 'downloading') return
   set({ ...state, status: 'downloading', error: undefined })
@@ -122,8 +127,9 @@ async function apply() {
   }
 }
 
-function start(onChange) {
+function start(onChange, onLeaving) {
   publish = onChange
+  leaving = onLeaving
   if (!app.isPackaged) return
   if (mode === 'restart') {
     updater = require('electron-updater').autoUpdater

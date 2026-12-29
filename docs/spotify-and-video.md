@@ -17,8 +17,8 @@ check the linked page before relying on exact wording.
 
 ### Recommended: control the local app
 
-Each player's overlay talks to the Spotify app on their own computer. The 🎵 button on an awake
-overlay opens a box beside the panel (where the soundboard opens): cover, title, artist, album,
+The 🎵 button is on every overlay; on Windows and Linux its box holds only the Jam. On a Mac each
+player's overlay also talks to the Spotify app on their own computer, and 🎵 opens a box beside the panel (where the soundboard opens): cover, title, artist, album,
 position, previous, −15 s, play/pause, +15 s, next, and Spotify's own volume.
 
 | | macOS (built) | Windows (not built) |
@@ -129,7 +129,7 @@ use Discord's game overlay video tiles. It shows everyone all the time rather th
 
 **⚙️ Settings → Drink cameras**: `Off` (default), `Watch others`, or `Watch, and show my
 camera while I drink`. When someone owes a drink, a strip of tiles appears for everyone; in the
-overlay it starts low in the middle (games with their own layout place it elsewhere). Press **Done** on your tile, or `Ctrl+Shift+D` (`⌘⇧D`) in a game.
+overlay it starts low in the middle (games with their own layout place it elsewhere). Press **Done** under your camera, or **Wait** to drink it later. `Ctrl+Shift+D` (`⌘⇧D`) is Done in a game.
 In a game you can also wiggle the mouse over the strip and click.
 
 ### Pending drinks and "Done"
@@ -139,9 +139,9 @@ The host owns it, like scores (`src/core/rounds.ts`, `GameState.rounds`).
 - Every penalty (rule or pace check) opens a **round** listing who drinks. "Finish my drink" does not.
 - All of a round's tiles and cameras stay until **every** drinker in it has pressed Done. Someone who
   has pressed it shows "✓ done" and stays live until the round closes.
-- One Done covers everything you owe at that moment; a later penalty needs another.
+- One Done, or one Wait, covers everything you owe at that moment; a later penalty needs another.
 - **Never presses Done:** the round expires after 60 s plus 3 s a sip, at most 3 minutes.
-- **Disconnects:** after about 20 s of silence the host stops waiting for them.
+- **Disconnects:** after about 20 s of silence their drink is set aside. They still owe it when they return.
 - **No camera, or cameras off:** a 🍺 tile with their name, and Done works the same. So the tiles
   appear even if nobody uses cameras. A friend's tile says why there is no picture: "Cameras off", "Only
   watching", or "Connecting video…". If they are sharing and yours are off, it offers **Turn on video**. Once you owe nothing, **Hide** dismisses them for you.

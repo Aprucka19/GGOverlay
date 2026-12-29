@@ -48,6 +48,26 @@ test('wiggle, drag, resize, settings and undo all work from the overlay', async 
       return [Math.round(b.x - from.x), Math.round(b.y - from.y)]
     })
 
+  // Clicks go to the game, except while the soundboard is open: then the next one closes it.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('view=overlay'))!
+    const real = w.setIgnoreMouseEvents.bind(w)
+    w.setIgnoreMouseEvents = (ignore, options) => ((globalThis as any).ignoring = ignore, real(ignore, options))
+  })
+  const ignoring = () => app.evaluate(() => (globalThis as any).ignoring)
+  const speaker = (await overlay.getByRole('button', { name: 'Soundboard' }).boundingBox())!
+  await overlay.waitForTimeout(1200)
+  await cursor(Math.round(speaker.x + speaker.width / 2), Math.round(speaker.y + speaker.height / 2))
+  await expect.poll(ignoring).toBe(false)
+  await overlay.getByRole('button', { name: 'Soundboard' }).click()
+  await expect(overlay.locator('.panel.side')).toBeVisible()
+  await cursor(700, 600)
+  await overlay.waitForTimeout(300)
+  expect(await ignoring()).toBe(false)
+  await overlay.mouse.click(700, 600)
+  await expect(overlay.locator('.panel.side')).toHaveCount(0)
+  await expect.poll(ignoring).toBe(true)
+
   // A drink: the cameras can be moved by wiggling over them, without unlocking anything.
   await main.getByRole('button', { name: /Mission Failed/ }).click()
   await expect(overlay.locator('.cams li')).toHaveCount(1)

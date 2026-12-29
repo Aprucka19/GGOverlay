@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { describeSips, fillMessage } from '../../core/format'
 import { eventOf, integration, INTEGRATIONS, suggestEvent, typesFor, isAutomatic } from '../../core/integrations'
+import { RULE_QUESTIONS, ruleProblems } from '../../core/ruleQuestions'
 import { newId, sanitizeRuleset } from '../../core/rulesets'
 import type { Rule, Ruleset, RuleType } from '../../core/types'
 import { act } from '../controller'
@@ -102,6 +103,11 @@ export function Editor({ draft, done }: { draft: Draft; done: () => void }) {
         )}
       </section>
 
+      <details class="card">
+        <summary>Check each rule before you play</summary>
+        <ul style="list-style: disc; padding-left: 1.2em">{RULE_QUESTIONS.map((q) => <li>{q}</li>)}</ul>
+      </details>
+
       {set.rules.map((r, i) => (
         <section class="card" key={r.id}>
           <label>
@@ -117,7 +123,7 @@ export function Editor({ draft, done }: { draft: Draft; done: () => void }) {
               </select>
             </label>
           )}
-          {game && r.event && set.rules.some((o, j) => j !== i && o.event === r.event) && <p class="muted">Another rule fires on this too; both will.</p>}
+          {ruleProblems(set, i).map((text) => <p class="muted">⚠ {text}</p>)}
           <div class="row">
             <label class="grow">
               Who drinks

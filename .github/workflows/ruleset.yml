@@ -27,9 +27,20 @@ jobs:
             gh issue comment "$ISSUE" --body "I could not read that ruleset: $(tail -1 result.txt)"
             exit 1
           fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # The same checks as every built-in ruleset: docs/making-rules.md.
+      - name: Test the rules
+        run: |
+          if ! npx vitest run tests/unit/every-rule.test.ts > tests.txt 2>&1; then
+            cat tests.txt
+            gh issue comment "$ISSUE" --body "This ruleset can be read, but did not pass the rule checks. See docs/making-rules.md, and the log of this run for which one."
+            exit 1
+          fi
       - name: Report
         if: env.ACCEPT != 'true' && github.event.action != 'labeled'
-        run: gh issue comment "$ISSUE" --body "This ruleset is valid. A maintainer can add the \`accept-ruleset\` label to publish it."
+        run: gh issue comment "$ISSUE" --body "This ruleset is valid and passes the rule checks. A maintainer can add the \`accept-ruleset\` label to publish it."
       - name: Publish
         if: env.ACCEPT == 'true'
         run: |

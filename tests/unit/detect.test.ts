@@ -7,7 +7,7 @@ import { apply, newGame, upsertPlayer } from '../../src/core/engine'
 import { sanitizeRuleset } from '../../src/core/rulesets'
 import type { GameState } from '../../src/core/types'
 import { automaticRules, coveredRules, INTEGRATIONS, suggestEvent } from '../../src/core/integrations'
-import { toActions } from '../../src/detect/autofire'
+import { coversMate, toActions } from '../../src/detect/autofire'
 
 const require = createRequire(import.meta.url)
 const { createParser } = require('../../desktop/detect/sts2-log.cjs')
@@ -170,6 +170,38 @@ describe('HP from the screen', () => {
   })
 })
 
+describe('reading HP', () => {
+  it('needs a big hit to be read twice, and carries on after a failed reading', async () => {
+    vi.useFakeTimers()
+    const hits: number[] = []
+    let readings: (number | Error)[] = []
+    let hp = 60
+    const read = async () => {
+      const next = readings.shift() ?? hp
+      if (next instanceof Error) throw next
+      return next
+    }
+    const watcher = createHitWatcher({ read, onHit: (h: any) => hits.push(h.lost) })
+    watcher.start()
+    readings = [new Error('no window')]
+    await vi.advanceTimersByTimeAsync(2100)
+    readings = [6, 60] // "60" misread once
+    watcher.enemyMove()
+    await vi.advanceTimersByTimeAsync(4500)
+    expect(hits).toEqual([])
+    hp = 30
+    watcher.enemyMove()
+    await vi.advanceTimersByTimeAsync(4500)
+    expect(hits).toEqual([30])
+    watcher.enemyMove()
+    hp = 1
+    watcher.close()
+    await vi.advanceTimersByTimeAsync(4500)
+    expect(hits).toEqual([30])
+    vi.useRealTimers()
+  })
+})
+
 describe('following the files', () => {
   const dirs: string[] = []
   const temp = () => dirs[dirs.push(fs.mkdtempSync(path.join(os.tmpdir(), 'gg-'))) - 1]
@@ -195,6 +227,26 @@ describe('following the files', () => {
     t.close()
   })
 
+  it('is not stopped by a line that breaks its reader, and says when the game started a new log', () => {
+    vi.useFakeTimers()
+    const file = path.join(temp(), 'log')
+    fs.writeFileSync(file, '')
+    const seen: string[] = []
+    const errors: unknown[] = []
+    const t = tail(file, (line: string) => {
+      if (line === 'bad') throw new Error('no')
+      seen.push(line)
+    }, { onRestart: () => seen.push('(new log)'), onError: (e: unknown) => errors.push(e) })
+    fs.appendFileSync(file, 'a\nbad\nb\n')
+    t.poll()
+    fs.rmSync(file)
+    fs.writeFileSync(file, 'c\n')
+    t.poll()
+    expect(seen).toEqual(['a', 'b', '(new log)', 'c'])
+    expect(errors).toHaveLength(1)
+    t.close()
+  })
+
   it('emits from the log and the save, for the teammate only what their machine may not know', () => {
     vi.useFakeTimers()
     const dir = temp()
@@ -212,6 +264,19 @@ describe('following the files', () => {
     fs.appendFileSync(log, `${potion(MATE)}\n${potion(ME)}\n${combat('X_ELITE')}\n${won('X_ELITE')}\n`)
     vi.advanceTimersByTime(1100)
     expect(found.sort()).toEqual(['curse mate', 'elite-down all', 'flawless me', 'potion me'])
+
+    // Both untouched: both are named. A save from some other time says nothing about this fight.
+    found.length = 0
+    fs.writeFileSync(file, save({ damage: 0 }, { damage: 0, deck: ['CARD.DOUBT'] }).replace('[[{', '[[{},{'))
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 6000))
+    fs.appendFileSync(log, `${arrive(1, 2)}\n${combat('X_WEAK')}\n${won('X_WEAK')}\n`)
+    vi.advanceTimersByTime(1100)
+    expect(found.sort()).toEqual(['flawless mate', 'flawless me'])
+    found.length = 0
+    fs.utimesSync(file, new Date(), new Date(Date.now() - 3600_000))
+    fs.appendFileSync(log, `${arrive(1, 3)}\n${combat('X_WEAK')}\n${won('X_WEAK')}\n`)
+    vi.advanceTimersByTime(1100)
+    expect(found).toEqual([])
     source.close()
   })
 })
@@ -261,6 +326,24 @@ describe('firing what was detected', () => {
   it('names the teammate only when there is exactly one', () => {
     expect(toActions(potionAt('1', 'mate'), table(), 'a')).toMatchObject([{ targetId: 'b' }])
     expect(toActions(potionAt('1', 'mate'), upsertPlayer(table(), 'c', 'Cat', 1), 'a')).toEqual([])
+  })
+
+  it('has each drink for the other when both come out untouched', () => {
+    const rules = sanitizeRuleset({ game: 'sts2', rules: [{ id: 'r2', type: 'others', trigger: 'Untouched', sips: 1, event: 'flawless' }] })
+    const found = (who: 'me' | 'mate') => ({ game: 'sts2', type: 'flawless', who, at: '0.6.5' })
+    const state = fireOn(fireOn(table(rules), 'a', found('me'), 1000), 'a', found('mate'), 1001)
+    expect(sips(state)).toEqual([1, 1])
+    expect(state.log.filter((e) => e.kind === 'rule')).toHaveLength(2)
+  })
+
+  it('reports for the one other player once they have connected the same game', () => {
+    const link = { game: 'sts2', state: 'connected' as const, screen: false, mates: false }
+    const [a, b] = table().players
+    expect(coversMate('sts2', false, [a, b], 'a')).toBe(false)
+    expect(coversMate('sts2', true, [a, b], 'a')).toBe(true)
+    expect(coversMate('sts2', false, [a, { ...b, link }], 'a')).toBe(true)
+    expect(coversMate('sts2', false, [a, { ...b, link: { ...link, game: 'minecraft' } }], 'a')).toBe(false)
+    expect(coversMate('sts2', true, [a, { ...b, link }, { ...b, id: 'c' }], 'a')).toBe(false)
   })
 
   it('never fires a manual ruleset, whatever its rules are called', () => {

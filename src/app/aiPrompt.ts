@@ -1,10 +1,14 @@
 import { INTEGRATIONS } from '../core/integrations'
+import { RULE_QUESTIONS } from '../core/ruleQuestions'
 
 /** Pasted into any chatbot. Keep it in step with the ruleset format in core/rulesets.ts. */
 export const AI_PROMPT = `Help me design a ruleset for GGOverlay, a drinking game we play alongside a video game while on voice chat. Whenever something happens in the game, someone taps the matching rule and the app says who drinks.
 
 PART 1: design it with me
 Ask me which game we are playing, how many people, and how heavy the night should be. Then propose a list of rules and adjust it until I say I am happy. Good rules are moments everyone can see, happen often enough to be fun but not constantly, and can be judged without argument. 5 to 12 rules is plenty. 20 sips make one drink, so most rules should be 1 to 5 sips. Do not output any JSON yet.
+Before I say I am happy, look for trouble in every rule and settle it with me, by changing the rule or its wording:
+${RULE_QUESTIONS.map((q) => `- ${q}`).join('\n')}
+Then add up a bad half hour for the unluckiest player, tell me the total in sips and drinks, and suggest lower numbers if it is more than about 2 drinks.
 
 PART 2: only when I say I am happy
 Reply with ONE json code block and nothing else, in exactly this shape:

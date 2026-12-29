@@ -3,6 +3,13 @@
 Several Claude sessions work on this repo at once, each in its own git worktree, on a computer the
 owner is using.
 
+## Rules and detection
+
+Before adding or changing a rule, an event or a detector, follow `docs/making-rules.md`. In short: write
+the look-alikes that must not count before the code, copy real log lines, and turn every bug report into a
+failing test before fixing it, then look for the same mistake elsewhere. `tests/unit/every-rule.test.ts`
+covers every event and ruleset by itself and fails for an event without examples.
+
 ## Testing without getting in the way
 
 - `npm run build && npx playwright test` is invisible: `playwright.config.ts` sets `GG_QUIET`, so app

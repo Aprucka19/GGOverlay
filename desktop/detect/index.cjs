@@ -29,7 +29,7 @@ const SOURCES = {
   },
 }
 
-function register({ app, ipcMain, target }) {
+function register({ app, ipcMain, target, note = console.warn }) {
   let source = null
   let unwatch = null
   const send = (channel, value) => {
@@ -53,7 +53,7 @@ function register({ app, ipcMain, target }) {
       debug('running', running)
       send('detect:running', running)
     })
-    source = create({
+    const options = {
       mates: !!config.mates,
       screen: !!config.screen,
       cacheDir: path.join(app.getPath('userData'), 'detect'),
@@ -67,7 +67,14 @@ function register({ app, ipcMain, target }) {
         if (text) debug('status', text)
         send('detect:status', text)
       },
-    })
+      onError: (error) => note('detector', error),
+    }
+    try {
+      source = create(options)
+    } catch (error) {
+      note('detector', error)
+      send('detect:status', 'Could not start watching the game. Disconnect it and connect it again.')
+    }
   })
   app.on('will-quit', stop)
 }

@@ -4,7 +4,6 @@ import { clamp, useGrip } from '../app/grip'
 import { OpenSettings } from '../app/OpenSettings'
 import { defaults, LIMITS } from '../app/store'
 import { useJustChanged } from '../app/useJustChanged'
-import { describeSips } from '../core/format'
 import { drinking } from '../core/rounds'
 import { BLOCKED } from './camera'
 import { DEFAULT_VIDEOS, dragSpot, type Rect, type Spot } from '../overlay/layout'
@@ -17,8 +16,11 @@ import './cams.css'
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 
+/** Room for the buttons under my picture, in a column. */
+const ANSWERS_HEIGHT = 44
+
 /**
- * The cameras of whoever is drinking, and the Done button. While the overlay is `awake` the strip
+ * The cameras of whoever is drinking, with Done and Wait under my own: the only place they are. While the overlay is `awake` the strip
  * can be dragged and resized. When nobody is drinking, `arranging` (an unlocked overlay) or changing its look
  * in Settings shows a sample in its place.
  */
@@ -57,13 +59,19 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
   const needed = owe || !!camera
   const visible = shown.length > 0 && (latest !== hidden || needed)
   const sample = !visible && isOverlay && (arranging || adjusting)
-  const done = () => act({ type: 'done' })
+  const kindOf = (seq: number) => game.log.find((e) => e.seq === seq)?.kind
+  /** What this player is drinking now, neither done nor set aside. */
+  const drinkingNow = (id: string) => rounds.filter((r) => r.drinkers.includes(id) && !r.done.includes(id) && !r.later?.includes(id))
+  // An empty glass cannot be put off.
+  const canWait = drinkingNow(app.meId).filter((r) => kindOf(r.seq) !== 'glass')
+  const wait = () => canWait.forEach((r) => act({ type: 'wait', seq: r.seq }))
 
   /** Sips from the penalties this player has not yet pressed Done for. */
-  const owes = (id: string) =>
-    rounds.reduce((sum, r) => (r.drinkers.includes(id) && !r.done.includes(id) && !r.later?.includes(id) ? sum + (game.log.find((e) => e.seq === r.seq)?.sips[id] ?? 0) : sum), 0)
+  const owes = (id: string) => drinkingNow(id).reduce((sum, r) => sum + (game.log.find((e) => e.seq === r.seq)?.sips[id] ?? 0), 0)
+  // In plain sips: "1 full drink and 1 sip" does not fit on a small tile.
+  const amount = (id: string) => (drinkingNow(id).some((r) => kindOf(r.seq) === 'glass') ? 'empty glass' : owes(id) ? `${owes(id)} sip${owes(id) === 1 ? '' : 's'}` : 'drinking…')
   // In a column the pictures shrink as more people drink, so all of them stay on screen.
-  const tile = column ? Math.min(Math.round((column.width / 1.4) * (camSize / defaults.camSize)), Math.floor((column.height - 40) / Math.max(1, shown.length)) - 10) : camSize
+  const tile = column ? Math.min(Math.round((column.width / 1.4) * (camSize / defaults.camSize)), Math.floor((column.height - 40 - (owe ? ANSWERS_HEIGHT : 0)) / Math.max(1, shown.length)) - 10) : camSize
   const wide = column && Math.round((column.width * camSize) / defaults.camSize)
 
   const drag = grip((handle) => dragSpot(handle.closest('.cams') as HTMLElement, area, (to) => move?.(to)))
@@ -93,11 +101,18 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
                 const waiting = tiles.get(p.id)
                 return (
                   <li key={p.id} data-player={p.name} class={waiting ? 'waiting' : 'done'}>
-                    {stream ? <Video stream={stream} mirror={mine} /> : <NoCamera player={p} peer={peer} icon="🍺" />}
-                    <span>
-                      {p.name} <small>{waiting ? (owes(p.id) ? describeSips(owes(p.id)) : 'drinking…') : '✓ done'}</small>
-                    </span>
-                    {mine && waiting && <button class="primary" data-direct onClick={done}>Done</button>}
+                    <div class="face">
+                      {stream ? <Video stream={stream} mirror={mine} /> : <NoCamera player={p} peer={peer} icon="🍺" />}
+                      <span>
+                        {p.name} <small>{waiting ? amount(p.id) : '✓ done'}</small>
+                      </span>
+                    </div>
+                    {mine && waiting && (
+                      <div class="answers">
+                        <button class="primary" data-direct onClick={() => act({ type: 'done' })}>Done</button>
+                        {canWait.length > 0 && <button data-direct onClick={wait}>Wait</button>}
+                      </div>
+                    )}
                   </li>
                 )
               })}

@@ -22,7 +22,7 @@ Also: drinking-strength handicaps, "finish my drink", timed or per-match pace ca
   [CI run](https://github.com/Aprucka19/GGOverlay/actions/workflows/ci.yml). In the hotkeys below, Mac uses `⌘` for `Ctrl`.
 - **Releasing an update:** `npm run release` (or `npm run release minor`) bumps the version and pushes a tag;
   GitHub builds and publishes it. Windows (Setup) and Linux install updates by themselves, Macs show an
-  "Update and reopen" button, and the portable .exe links to the download. Releases are public and carry no audio:
+  "Update and reopen" button (both return to the open room and overlay), and the portable .exe links to the download. Releases are public and carry no audio:
   the app downloads the clips listed in `src/sounds/discord.json` from Discord the first time it runs.
 - **With your sound pack built in:** `npm run bundle` builds every installer on a Mac and zips them into Downloads.
 - **Phone or browser:** <https://aprucka19.github.io/GGOverlay/> (once GitHub Pages is enabled for this repository).
@@ -58,7 +58,7 @@ To build a Discord server's soundboard into the app: create a bot at
 ## Drink cameras and Spotify
 
 Pick **Drink cameras** in ⚙️ Settings to see whoever owes a drink until they press **Done**; it is off
-by default. On a Mac, 🎵 on an awake overlay controls your Spotify app. Details, limits and what is untested:
+by default. 🎵 on the overlay shares or joins a Spotify Jam, and on a Mac also controls your Spotify app. Details, limits and what is untested:
 [docs/spotify-and-video.md](docs/spotify-and-video.md).
 
 ## Rulesets
@@ -67,6 +67,7 @@ Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡,
 watch; currently Slay the Spire 2 and Minecraft: Java Edition). You can make and adjust either kind. Support for another game
 comes with a new release. See [automatic triggering](docs/auto-triggers.md).
 
+- **Get it right:** [docs/making-rules.md](docs/making-rules.md) lists the situations every rule should be checked against.
 - **Make** one in the app (Rulesets → New).
 - **Make with AI:** Rulesets → Make with AI gives you a prompt for any chatbot. Design the rules together,
   then paste its final answer back (or save it as a `.json` file and import that).

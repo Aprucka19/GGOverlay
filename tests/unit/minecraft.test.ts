@@ -3,6 +3,7 @@ import { headline, reason } from '../../src/core/format'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import winecraft from '../../rulesets/winecraft.json'
 import { apply, newGame, tick, upsertPlayer } from '../../src/core/engine'
@@ -34,6 +35,13 @@ describe('reading the chat log', () => {
     ['Ivy_1 was slain by Zombie', 'Zombie'],
     ['Ivy_1 was slain by Sam using [Bane of Ivy]', 'Sam'],
     ['Ivy_1 was shot by Skeleton', 'Skeleton'],
+    ['Ivy_1 was impaled by Sam with [Old Faithful]', 'Sam'],
+    ['Ivy_1 was smashed by Sam with [Mace]', 'Sam'],
+    ['Ivy_1 went off with a bang due to a firework fired from [Crossbow] by Sam', 'Sam'],
+    ['Ivy_1 fell too far and was finished by Sam using [Bow]', 'Sam'],
+    ['Ivy_1 was killed by Sam using magic', 'Sam'],
+    ["Actually, the message was too long to deliver fully. Sorry! Here's a stripped version: Ivy_1 was slain by Sam", 'Sam'],
+    ['Ivy_1 was killed by magic while trying to escape Sam', 'magic while trying to escape Sam'],
     ['Ivy_1 was blown up by Creeper', 'Creeper'],
     ['Ivy_1 fell from a high place', undefined],
     ['Ivy_1 tried to swim in lava to escape Sam', undefined],
@@ -108,6 +116,43 @@ describe('the source', () => {
     expect(types()).toEqual(['murder'])
   })
 
+  it('knows who is playing after midnight, when the game begins a new log without saying', () => {
+    // Rolled over while we watch.
+    const roll = (n: number) => {
+      fs.writeFileSync(path.join(dir, 'logs', `2026-12-28-${n}.log.gz`), zlib.gzipSync(fs.readFileSync(log)))
+      fs.rmSync(log)
+      fs.writeFileSync(log, chat('Sam left the game') + '\n')
+    }
+    say(line('Connecting to example.org, 25565'), chat('Sam has made the advancement [Stone Age]'))
+    roll(1)
+    vi.advanceTimersByTime(1000)
+    say(chat('Ivy_1 drowned'))
+    vi.advanceTimersByTime(5000)
+    expect(types()).toEqual(['death'])
+    // Or before we were started, even twice.
+    source.close()
+    roll(2)
+    const names: string[] = []
+    events.length = 0
+    source = createMinecraftSource({ dirs: [dir], emit: (e: Detection) => events.push(e), identity: (n: string) => names.push(n) })
+    say(chat('Ivy_1 blew up'), chat('Ivy_1 has made the advancement [Stone Age]'), chat('Ivy_1 has made the advancement [Suit Up]'))
+    vi.advanceTimersByTime(5000)
+    expect(names).toEqual(['Ivy_1'])
+    expect(types()).toEqual(['first-advancement', 'death'])
+    expect(events[0].at).toBe('Suit Up') // Sam had the other one first, though not with GGOverlay
+  })
+
+  it('says so when the game is set up in a way that cannot be read', () => {
+    const said: string[] = []
+    source.close()
+    fs.writeFileSync(path.join(dir, 'options.txt'), 'lang:de_de\nchatVisibility:0\n')
+    source = createMinecraftSource({ dirs: [dir], emit: () => {}, status: (t: string) => said.push(t) })
+    fs.writeFileSync(path.join(dir, 'options.txt'), 'lang:en_us\nchatVisibility:0\n')
+    vi.advanceTimersByTime(5000)
+    expect(said[0]).toContain('English')
+    expect(said.at(-1)).toBe('')
+  })
+
   it('follows the log into the next time the game is started', () => {
     fs.renameSync(log, log + '.old')
     fs.writeFileSync(log, line('Setting user: Ivy_2') + '\n')
@@ -146,6 +191,14 @@ describe('Winecraft rules', () => {
     let state = fire(table(), 'ivy', found('death', { by: 'mc_sam' }))
     state = fire(state, 'sam', found('murder'))
     expect(sips(state)).toEqual({ ivy: 0, sam: 20, kit: 0 })
+  })
+
+  it('a victim drinks after all when the murderer has no GGOverlay running to report it', () => {
+    const death = found('death', { by: 'mc_sam' })
+    expect(toActions(death, table(), 'ivy', ['ivy', 'sam', 'kit'])).toEqual([])
+    expect(toActions(death, table(), 'ivy', ['ivy', 'kit'])).toMatchObject([{ ruleId: 'death', targetId: 'ivy' }])
+    const waiting = apply(table(), 'sam', { type: 'link', link: { game: 'minecraft', state: 'waiting', screen: false, mates: false, name: 'mc_sam' } }, 0)
+    expect(toActions(death, waiting, 'ivy')).toHaveLength(1)
   })
 
   it('a Nether death is an ordinary one for rulesets without a rule for it', () => {
@@ -269,6 +322,13 @@ describe('the empty glass every 30 minutes', () => {
     expect(headline(last(state), state.players, 'sam')).toBe('Show your empty glass')
     expect(reason(last(state), 'sam')).toBe('30 minutes are up. 5 sips to go.')
     expect(headline(last(state), state.players, 'x')).toBe('Ivy, Sam & Kit show an empty glass')
+  })
+
+  it('asks for one glass, not eight, when the host was asleep or the game is picked up the next day', () => {
+    const state = tick(drunk(0, 0, 0), 8 * half + 1000)
+    expect(sips(state)).toEqual({ ivy: 20, sam: 20, kit: 20 })
+    expect(tick(state, 8 * half + 2000)).toBe(state)
+    expect(sips(tick(state, 9 * half))).toEqual({ ivy: 40, sam: 40, kit: 40 })
   })
 
   it('leaves out an empty glass, and starts fresh every half hour, however much came before', () => {

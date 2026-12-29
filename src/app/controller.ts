@@ -106,6 +106,7 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
   const { relays } = state.settings
   let savedRev = -1
   set({ code, view: null })
+  desktop?.setInRoom(true)
   session = createSession({
     keys,
     host,
@@ -122,7 +123,10 @@ async function start(code: string, host: Parameters<typeof createSession>[0]['ho
         saveLastRoom(view.ended ? null : { code, snap: view.isHost ? view.snap! : undefined, at: Date.now() })
       }
       // Nothing to show once the game is over.
-      if (view.ended) desktop?.setOverlay(false)
+      if (view.ended) {
+        desktop?.setOverlay(false)
+        desktop?.setInRoom(false)
+      }
       set({ view })
     },
   })
@@ -138,6 +142,13 @@ export function resumeGame() {
   const room = loadLastRoom()
   if (room) return start(room.code, room.snap ? { resume: room.snap } : undefined)
 }
+// An update restarted the app: carry on in the same room, with the overlay as it was.
+if (!isOverlay)
+  void desktop?.resuming().then(async (was) => {
+    if (!was?.room) return
+    await resumeGame()
+    if (was.overlay && state.code) desktop!.setOverlay(true)
+  })
 export const takeOver = () => session?.takeOver()
 export const sendSignal = (data: unknown) => session?.signal(data)
 
@@ -154,6 +165,7 @@ async function disconnect(end = false) {
     await old.close(end)
   }
   set({ code: '', view: null })
+  desktop?.setInRoom(false)
 }
 
 /** Calls back once for each event that happens after this window started watching. */

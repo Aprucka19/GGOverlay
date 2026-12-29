@@ -7,7 +7,7 @@ const rules = sanitizeRuleset({ name: 'T', rules: [{ id: 'all', type: 'all', tri
 const keys: RoomKeys = { topic: 't', seal: async (v) => JSON.stringify(v), open: async (d) => JSON.parse(d) }
 
 describe('drink rounds and camera signals over a session', () => {
-  it('delivers signals to everyone else, and drops a drinker who disconnects', async () => {
+  it('delivers signals to everyone else, and sets aside a drink whose drinker disconnects', async () => {
     vi.useFakeTimers()
     const peers = new Set<(d: string) => void>()
     const connect: SessionOptions['connect'] = (onData, onStatus) => {
@@ -33,7 +33,7 @@ describe('drink rounds and camera signals over a session', () => {
 
     await bo.close()
     await vi.advanceTimersByTimeAsync(30_000)
-    expect(ann.view().snap!.game.rounds).toEqual([])
+    expect(ann.view().snap!.game.rounds).toMatchObject([{ later: ['Bo'], done: ['Ann'] }])
     await ann.close()
     vi.useRealTimers()
   })

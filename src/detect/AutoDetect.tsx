@@ -3,7 +3,7 @@ import { act, useApp } from '../app/controller'
 import type { Link } from '../core/types'
 import { desktop } from '../app/desktop'
 import { automaticRules, eventOf } from '../core/integrations'
-import { toActions, type Detection } from './autofire'
+import { coversMate, toActions, type Detection } from './autofire'
 import { useConfig, type Config } from './config'
 
 interface DetectApi {
@@ -33,7 +33,7 @@ export function AutoDetect() {
     if (!detectApi) return
     const offEvent = detectApi.onEvent((found) => {
       const { view, meId } = latest.current
-      if (view?.snap) toActions(found, view.snap.game, meId).forEach(act)
+      if (view?.snap) toActions(found, view.snap.game, meId, view.snap.online).forEach(act)
     })
     const offStatus = detectApi.onStatus(setProblem)
     const offRunning = detectApi.onRunning(setRunning)
@@ -48,13 +48,15 @@ export function AutoDetect() {
   const screen =
     active && config.screen && desktop?.platform === 'darwin' && automaticRules(ruleset!).some((r) => eventOf(ruleset!.game, r.event)!.needs === 'screen')
 
+  const mates = active && coversMate(config.game, config.mates, app.view!.snap!.game.players, app.meId)
+
   useEffect(() => {
     setProblem('')
     setRunning(false)
     setName('')
-    detectApi?.set(active ? { game: config.game, screen, mates: config.mates } : null)
+    detectApi?.set(active ? { game: config.game, screen, mates } : null)
     return () => detectApi?.set(null)
-  }, [active, config.game, screen, config.mates])
+  }, [active, config.game, screen, mates])
 
   const me = app.view?.snap?.game.players.find((p) => p.id === app.meId)
   const link: Link | null = active
@@ -62,7 +64,7 @@ export function AutoDetect() {
         game: config.game,
         state: !running ? 'waiting' : problem ? 'problem' : 'connected',
         screen,
-        mates: config.mates,
+        mates,
         ...(name && { name }),
         ...(running && problem && { note: problem }),
       }

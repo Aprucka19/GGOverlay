@@ -1,7 +1,7 @@
 /**
  * Who is still drinking. Each penalty opens a round, which lasts until all its drinkers have pressed
- * Done or gone offline. A drinker can set one aside with Wait, and is set aside for them if they never
- * answer: it is still owed, but no camera stays up for it. Pure, and owned by the host.
+ * Done. A drinker can set one aside with Wait, and it is set aside for them if they never answer or go
+ * offline: it is still owed, but no camera stays up for it. Pure, and owned by the host.
  */
 
 export interface Round {
@@ -90,13 +90,13 @@ export function removeDrinker(rounds: Round[], id: string): Round[] {
   return open(rounds.map((r) => ({ ...r, drinkers: r.drinkers.filter((d) => d !== id) })))
 }
 
-/** Sets aside whoever ran out of time, and stops waiting for anyone not in `online`. */
+/** Sets aside whoever ran out of time or is not in `online`. A dropped connection does not settle a debt. */
 export function expireRounds(rounds: Round[], now: number, online?: string[]): Round[] {
   const late = (r: Round) => r.until <= now && r.drinkers.some((id) => active(r, id))
   const live = rounds.some(late) ? rounds.map((r) => (late(r) ? { ...r, later: [...(r.later ?? []), ...r.drinkers.filter((id) => active(r, id))] } : r)) : rounds
   if (!online) return live
-  const gone = live.flatMap((r) => r.drinkers.filter((id) => !online.includes(id)))
-  return finishDrinking(live, gone)
+  const gone = (r: Round) => r.drinkers.filter((id) => active(r, id) && !online.includes(id))
+  return live.some((r) => gone(r).length) ? live.map((r) => (gone(r).length ? { ...r, later: [...(r.later ?? []), ...gone(r)] } : r)) : live
 }
 
 /** Everyone whose camera should be up, and whether they still owe a Done. */

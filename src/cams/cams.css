@@ -4,28 +4,32 @@
 .cams video, .cams .nocam { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #000; object-fit: cover; }
 .cams .nocam { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; background: var(--raise); }
 .cams video.mirror { transform: scaleX(-1); }
-.cams li button { width: 100%; }
+.cams .face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+/* Under the picture, never over it. */
+.cams .answers { display: flex; gap: 4px; width: 100%; }
+.cams .answers button { flex: 1; min-width: 0; padding-inline: 4px; }
 .cams.floating { position: absolute; width: max-content; max-width: 96vw; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: rgb(14 16 22 / .9); border: 1px solid var(--line); border-radius: 16px; }
 .cams.floating.column { max-width: none; padding: 0; gap: 6px; background: none; border: 0; }
 .cams.column ul { flex-direction: column; flex-wrap: nowrap; width: 100%; }
 .cams.column li { width: 100%; padding: 0; gap: 0; overflow: hidden; background: rgb(14 16 22 / .9); }
 .cams.column video, .cams.column .nocam { width: 100%; height: var(--tile); aspect-ratio: auto; border-radius: 0; }
 .cams.column li span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 8px; background: rgb(0 0 0 / .72); text-align: left; }
-.cams.column li button { position: absolute; right: 4px; bottom: 30px; width: auto; }
+.cams.column .face { gap: 0; }
+.cams.column .answers { padding: 4px; }
 /* In the main window it sticks to the bottom, so Done is in reach without scrolling. */
 .cams.card { position: sticky; bottom: 0; z-index: 10; width: min(900px, 100%); margin: 0 auto; padding: 8px; }
 .cam-handle { width: 72px; height: 14px; cursor: move; touch-action: none; border-radius: 4px; background: var(--muted); }
 .cam-handle:hover { background: var(--accent); }
 .cam-resize { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; cursor: ew-resize; touch-action: none; border: solid var(--accent); border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
 .cams.sample { cursor: move; touch-action: none; }
-/* Offered in my own tile while cameras are off; above Done, wherever the tile puts that. */
+/* Offered in my own tile while cameras are off. */
 .nocam { flex-direction: column; gap: 4px; }
 .nocam i { font-style: normal; line-height: 1; }
 .nocam em { font-style: normal; font-size: .85rem; line-height: 1.1; text-align: center; }
 .cams.column .nocam:has(em) { padding-bottom: 28px; font-size: 1.6rem; }
 .cams li .nocam .camera-on, .meeting .bottles .nocam .camera-on { position: static; width: auto; min-height: 0; padding: 4px 10px; font-size: .85rem; border: 2px solid var(--line); border-radius: 8px; }
 .cams.column li .nocam:has(.camera-on) { justify-content: flex-start; padding-top: 8px; font-size: 1.6rem; }
-/* On a small screen the tile has no room above Done, so only the camera shows, beside it. */
+/* On a small screen the tile has no room for the words, so only the camera shows. */
 .cams.column li { container-type: inline-size; }
 @container (max-width: 215px) {
   .camera-on b { display: none; }

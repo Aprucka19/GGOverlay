@@ -36,10 +36,10 @@ const ruleset = {
   author: text(raw.author, 40),
   description: text(raw.description, 240),
   ...(game && { game }),
-  pace: raw.pace ? { minutes: int(raw.pace.minutes, 240), sips: int(raw.pace.sips, 200) } : null,
+  pace: raw.pace ? { minutes: int(raw.pace.minutes, 240), sips: int(raw.pace.sips, 200), ...(raw.pace.glass === true && { glass: true }) } : null,
   rules: raw.rules.map((r, i) => {
     const trigger = text(r?.trigger, 120)
-    if (!trigger || !['one', 'all', 'others', 'pace'].includes(r.type)) fail(`rule ${i + 1} is incomplete`)
+    if (!trigger || !['one', 'all', 'others', 'pace', 'meeting'].includes(r.type)) fail(`rule ${i + 1} is incomplete`)
     const event = game && r.type !== 'pace' ? slugId(r.event) : ''
     return { id: `r${i}`, type: r.type, trigger, message: text(r.message, 200), sips: int(r.sips, 200), ...(event && { event }) }
   }),

@@ -81,7 +81,7 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
 
   // Done is in reach without scrolling, on a phone-sized screen too.
   await host.setViewportSize({ width: 375, height: 640 })
-  await expect(host.locator('.cams').getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
+  for (const name of ['Done', 'Wait']) await expect(host.locator('.cams').getByRole('button', { name })).toBeInViewport({ ratio: 1 })
 
   // Done by one does not take any camera down.
   await host.locator('.cams').getByRole('button', { name: 'Done' }).click()

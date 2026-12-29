@@ -1,5 +1,6 @@
 import { render } from 'preact'
 import { App } from './App'
+import { Safe } from './Safe'
 import { Overlay } from '../overlay/Overlay'
 import { fetchServerSounds } from '../sounds/clips'
 import './styles.css'
@@ -8,4 +9,4 @@ const overlay = new URLSearchParams(location.search).get('view') === 'overlay'
 if (overlay) document.documentElement.classList.add('overlay')
 // One window is enough to fetch them; the other hears when they land.
 if (!overlay) void fetchServerSounds()
-render(overlay ? <Overlay /> : <App />, document.getElementById('app')!)
+render(<Safe>{overlay ? <Overlay /> : <App />}</Safe>, document.getElementById('app')!)

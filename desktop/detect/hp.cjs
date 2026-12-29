@@ -3,7 +3,16 @@
  * before the first enemy move is compared with one taken once the moves stop. Game-independent:
  * give it any `read()` that resolves to the current HP or null.
  */
-function createHitWatcher({ read, threshold = 20, everyMs = 1000, settleMs = 2500, onHit }) {
+function createHitWatcher({ read: look, threshold = 20, everyMs = 1000, settleMs = 2500, againMs = 400, onHit }) {
+  // A failed look is no reading; it must not stop the ones after it.
+  const read = async () => {
+    try {
+      return await look()
+    } catch {
+      return null
+    }
+  }
+  let closed = false
   let last = null
   let settling = null
   let sampling = null
@@ -30,13 +39,25 @@ function createHitWatcher({ read, threshold = 20, everyMs = 1000, settleMs = 250
       clearTimeout(settling?.timer)
       settling = { before }
       settling.timer = setTimeout(async () => {
-        const now = await read()
+        let now = await read()
+        // One misread digit looks like a big hit, so a big hit has to be read twice.
+        if (before !== null && now !== null && before - now >= threshold) {
+          await new Promise((done) => setTimeout(done, againMs))
+          const again = await read()
+          now = again === null ? null : Math.max(now, again)
+        }
         settling = null
+        if (closed) return
         if (before !== null && now !== null && before - now >= threshold) onHit({ lost: before - now })
         if (now !== null) last = now
       }, settleMs)
     },
     stop,
+    close() {
+      closed = true
+      clearTimeout(settling?.timer)
+      stop()
+    },
   }
 }
 

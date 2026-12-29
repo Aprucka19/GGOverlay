@@ -20,6 +20,8 @@ const FROM_LOG = new Set(['death', 'potion', 'rest-heal', 'outvoted'])
 const HP_REGION = { x: 0, y: 0, w: 0.45, h: 0.14 }
 const WINDOW = /slay the spire 2/i
 const CONTEST_MS = 5 * 60_000
+/** The game saves just before it logs a won fight; an older save is from another run or another night. */
+const SAVED_MS = 30_000
 
 function userDir(platform = process.platform, home = os.homedir(), env = process.env) {
   if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'SlayTheSpire2')
@@ -44,10 +46,12 @@ function findSave(dir, localId) {
   return found.sort((a, b) => b.mtime - a.mtime)[0] ?? null
 }
 
-function createSts2Source({ dir = userDir(), mates = false, screenReader = null, emit, status = () => {}, debug = () => {} }) {
-  const parser = createParser()
+function createSts2Source({ dir = userDir(), mates = false, screenReader = null, emit, status = () => {}, debug = () => {}, onError = () => {} }) {
+  let parser = createParser()
   let save = null
   let saveSeen = ''
+  let savedAt = 0
+  let judged = '' // the fight whose damage was last looked at
   let contests = []
 
   const who = (player) => (parser.isMe(player) ? 'me' : 'mate')
@@ -72,6 +76,7 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
         return save // caught mid-write: the next look gets it
       }
       saveSeen = stamp
+      savedAt = found.mtime
       if (!quiet) {
         newCurses(save, next).forEach(out)
         // Co-op logs campfire choices; taking them from the save too would count them twice.
@@ -127,23 +132,48 @@ function createSts2Source({ dir = userDir(), mates = false, screenReader = null,
     if (event.type === 'combat-won') {
       checkSave()
       // Only trust HP figures from a save written for this fight.
-      if (save) flawless(save, event.at).forEach(out)
+      const fight = save && `${save.run}:${save.floors}`
+      if (save && fight !== judged && Date.now() - savedAt < SAVED_MS) flawless(save, event.at).forEach(out)
+      judged = fight
     } else if (event.type === 'relic-contest') contests.push({ ...event, since: Date.now() })
     else if (event.type !== 'combat-start' && event.type !== 'run-start') out(event)
   }
 
-  const log = tail(path.join(dir, 'logs', 'godot.log'), (line, old) => {
-    const events = parser.push(line)
-    if (!old) events.forEach(handle)
-  })
+  const file = path.join(dir, 'logs', 'godot.log')
+  const log = tail(
+    file,
+    (line, old) => {
+      const events = parser.push(line)
+      if (!old) events.forEach(handle)
+    },
+    {
+      // The game was started again.
+      onRestart: () => {
+        parser = createParser()
+        contests = []
+        hits?.stop()
+      },
+      onError,
+    },
+  )
   checkSave(true)
-  const timer = setInterval(() => checkSave(), 1000)
+  let missing = false
+  const timer = setInterval(() => {
+    try {
+      checkSave()
+      if (missing === !fs.existsSync(file)) return
+      missing = !missing
+      status(missing ? "Could not find the game's log on this computer. Start the game once." : '')
+    } catch (error) {
+      onError(error)
+    }
+  }, 1000)
 
   return {
     close() {
       clearInterval(timer)
       log.close()
-      hits?.stop()
+      hits?.close()
       screenReader?.close()
     },
   }

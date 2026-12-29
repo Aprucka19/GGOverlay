@@ -50,7 +50,10 @@ function record(state: GameState, now: number, event: Omit<GameEvent, 'seq' | 'a
   const players = state.players.map((p) => (event.sips[p.id] ? { ...p, sips: p.sips + event.sips[p.id] } : p))
   const drinks = event.kind === 'rule' || event.kind === 'pace' || event.kind === 'glass'
   const rounds = drinks ? openRound(state.rounds ?? [], seq, now, event.sips, state.options) : state.rounds
-  return { ...state, seq, players, rounds, log: [...state.log, { ...event, seq, at: now }].slice(-LOG_LIMIT) }
+  // Whatever is still owed keeps its entry, however long ago it was: that is where the amount is.
+  const owed = new Set(rounds?.map((r) => r.seq))
+  const log = [...state.log, { ...event, seq, at: now }].filter((e, i, all) => i >= all.length - LOG_LIMIT || owed.has(e.seq))
+  return { ...state, seq, players, rounds, log }
 }
 
 /** A player's own name and strength. Changing strength during a game is allowed, but everyone hears of it. */
@@ -359,6 +362,10 @@ export function tick(state: GameState, now: number, online?: string[]): GameStat
   if (!pace) return state
   const due = Math.floor(played(state, now) / (pace.minutes * 60_000))
   if (due <= state.paceHits) return state
+  // Checks that came and went while nobody was hosting (a computer asleep, a game picked up the next
+  // day) are not asked for all at once: only the latest is.
+  const missed = due - state.paceHits - 1
+  if (missed) state = { ...state, paceHits: due - 1, players: state.players.map((p) => ({ ...p, joinedPaceHits: p.joinedPaceHits + missed })) }
   const owed = (p: Player, hits = due) => Math.max(0, hits - p.joinedPaceHits) * pace.sips * p.modifier
   if (pace.glass) {
     // Whole glasses, so that a half-strength player has one every other time.

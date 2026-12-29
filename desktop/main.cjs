@@ -2,6 +2,8 @@ const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, Tray, nati
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
+const resume = require('./resume.cjs')
+const { createLog, createLimit } = require('./faults.cjs')
 const detect = require('./detect/index.cjs')
 const spotify = require('./spotify.cjs')
 
@@ -20,6 +22,8 @@ let accepting = false
 let directAt = 0 // when the mouse was last on a button that needs no waking
 let hit = { rects: [], wiggle: true, hold: false }
 let watchCursor = null
+let inRoom = false
+let resuming = null // set when an update has just restarted the app
 const summoner = createSummoner()
 
 // Automated tests run the real app on someone's computer: quiet keeps it from being seen, heard,
@@ -37,6 +41,24 @@ if (quiet) {
 }
 
 const webPreferences = { preload, contextIsolation: true, sandbox: true, backgroundThrottling: false }
+
+let note = console.warn
+// Without this, one stray error puts a box over the game.
+process.on('uncaughtException', (error) => note('app fault', error))
+process.on('unhandledRejection', (error) => note('app fault', error))
+
+/** Notes errors from a window's page, and loads it again if it crashes. */
+function lookAfter(window, before = () => {}) {
+  const again = createLimit()
+  window.webContents.on('console-message', (e) => e.level === 'error' && note('page', e.message))
+  window.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (quitting || reason === 'clean-exit') return
+    note('page crashed', reason)
+    if (!again()) return
+    before()
+    setTimeout(() => !window.isDestroyed() && window.webContents.reload(), 300)
+  })
+}
 
 /** Only our own page may load in our windows; web links open in the real browser. */
 function lockDown(window) {
@@ -58,9 +80,15 @@ const SETTINGS_PANES = {
 }
 
 function createMain() {
-  main = new BrowserWindow({ width: 980, height: 760, minWidth: 380, title: 'GGOverlay', icon, backgroundColor: '#0e1016', autoHideMenuBar: true, show: !quiet, webPreferences })
-  if (quiet) main.showInactive()
+  // Back from an update with the overlay up, someone is mid-game: the window stays in the tray.
+  const tucked = !!resuming?.overlay
+  main = new BrowserWindow({ width: 980, height: 760, ...resuming?.bounds, minWidth: 380, title: 'GGOverlay', icon, backgroundColor: '#0e1016', autoHideMenuBar: true, show: !quiet && !tucked, webPreferences })
+  if (quiet && !tucked) main.showInactive()
+  // Unless the room could not be reopened.
+  if (tucked) setTimeout(() => !overlay && main?.show(), 15_000)
   lockDown(main)
+  // The room went with it: go back in, as after an update.
+  lookAfter(main, () => (resuming = { room: inRoom, overlay: !!overlay }))
   main.loadFile(page)
   // With the overlay up, closing the window tucks it into the tray so the game carries on.
   main.on('close', (event) => {
@@ -93,6 +121,8 @@ function createOverlay() {
     webPreferences,
   })
   lockDown(overlay)
+  // It comes back locked, whatever it was doing.
+  lookAfter(overlay, () => setInteractive(false))
   overlay.setAlwaysOnTop(true, 'screen-saver')
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   overlay.setIgnoreMouseEvents(true)
@@ -136,10 +166,12 @@ function followCursor() {
     directAt = 0
     overlay.webContents.send('overlay:command', 'away')
   }
-  if (!hit.wiggle && !hovering) return accept(!!direct)
+  // With a box open the next click is ours, wherever it lands: it closes the box. The box also closes
+  // soon after the mouse leaves it, so the game never waits long for its clicks.
+  if (!hit.wiggle && !hovering) return accept(!!direct || !!hit.menu)
   // A wiggle that crosses those buttons still counts as one.
   const state = summoner.step(point, Date.now(), hit.rects)
-  accept(!!direct || state.accept)
+  accept(!!direct || state.accept || !!hit.menu)
   if (state.awake !== hovering) {
     hovering = state.awake
     overlay.webContents.send('overlay:command', hovering ? 'hover' : 'passive')
@@ -220,7 +252,9 @@ if (!app.requestSingleInstanceLock() && !process.env.GG_ALLOW_MULTIPLE) app.quit
 else {
   app.on('second-instance', () => main?.show())
   app.whenReady().then(() => {
-    if (quiet) setAccessory(true)
+    note = createLog(app.getPath('userData'))
+    resuming = resume.take(app.getPath('userData'))
+    if (quiet || resuming?.overlay) setAccessory(true)
     createMain()
     if (!quiet) {
       tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 18, height: 18 }))
@@ -228,8 +262,21 @@ else {
       tray.on('click', () => main?.show())
     }
     updateTray()
-    updates.start((state) => main && !main.isDestroyed() && main.webContents.send('update:changed', state))
-    detect.register({ app, ipcMain, target: () => main })
+    updates.start(
+      (state) => main && !main.isDestroyed() && main.webContents.send('update:changed', state),
+      () => {
+        const state = { room: inRoom, overlay: !!overlay?.isVisible(), bounds: main?.getNormalBounds() }
+        resume.save(app.getPath('userData'), state)
+        return state
+      },
+    )
+    ipcMain.on('room:open', (e, open) => e.sender === main?.webContents && (inRoom = !!open))
+    ipcMain.handle('update:resuming', () => {
+      const state = resuming
+      resuming = null
+      return state
+    })
+    detect.register({ app, ipcMain, target: () => main, note })
     ipcMain.handle('update:current', () => updates.current())
     ipcMain.on('update:apply', (e) => e.sender === main?.webContents && updates.apply())
 
