@@ -157,6 +157,20 @@ export function place(spot: Spot, area: Rect, piece: { width: number; height: nu
   }
 }
 
+/** Heights the arrange toolbar tries, as fractions of the window, in order of preference. */
+const TOOLBAR_HEIGHTS = [0.62, 0.8, 0.44, 0.26, 0.08]
+
+/**
+ * The top, in pixels, for the arrange toolbar: the first height where it covers none of the boxes
+ * being arranged, or else the one where it covers least.
+ */
+export function toolbarTop(bar: Rect, pieces: Rect[], viewHeight: number) {
+  const span = (a: number, aLength: number, b: number, bLength: number) => Math.max(0, Math.min(a + aLength, b + bLength) - Math.max(a, b))
+  const covered = (y: number) => pieces.reduce((sum, p) => sum + span(bar.x, bar.width, p.x, p.width) * span(y, bar.height, p.y, p.height), 0)
+  const tops = TOOLBAR_HEIGHTS.map((f) => Math.round(f * viewHeight))
+  return tops.reduce((best, y) => (covered(y) < covered(best) ? y : best))
+}
+
 /** The spot under a point, for dragging. It may be above the picture, in the band over it. */
 export const spotAt = (left: number, top: number, area: Rect): Spot => ({
   x: Math.min(1, Math.max(0, (left - area.x) / area.width)),
