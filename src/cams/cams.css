@@ -27,5 +27,5 @@
 .cams.column li { container-type: inline-size; }
 @container (max-width: 215px) {
   .camera-on b { display: none; }
-  .cams.column li .nocam .camera-on { position: absolute; left: 4px; right: auto; bottom: 30px; padding: 4px 5px; }
+  .cams.column li .nocam .camera-on { position: absolute; left: 4px; right: auto; bottom: 30px; width: 28px; padding: 4px 0; overflow: hidden; }
 }
