@@ -1,6 +1,6 @@
 import { RELAY_URL } from './ports'
 import { _electron, expect, test } from '@playwright/test'
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
@@ -8,7 +8,7 @@ const FAKE = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-str
 test.use({ launchOptions: { args: FAKE } })
 
 test('a saved clip is one video, with the camera of a friend who agreed drawn on it', async ({ browser }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   const clips = mkdtempSync(join(tmpdir(), 'gg-clips-'))
   const app = await _electron.launch({
     args: ['.', ...FAKE, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'gg-'))}`],
@@ -44,7 +44,7 @@ test('a saved clip is one video, with the camera of a friend who agreed drawn on
   await main.getByRole('button', { name: /Save clip/ }).click()
   const files = () => readdirSync(clips).map((f) => join(clips, f))
   await expect.poll(() => files().length, { timeout: 30_000 }).toBe(1)
-  expect(basename(files()[0])).toMatch(/^[0-9-]{10} [0-9]{2}[.][0-9]{2}[.][0-9]{2}[.]mp4$/)
+  expect(basename(files()[0])).toMatch(/^[0-9-]{10} [0-9]{2}[.][0-9]{2}[.][0-9]{2} Nash[.]mp4$/)
   await expect(main.getByText('Clip saved', { exact: true })).toBeVisible()
 
   // It really plays, and the friend's card is on its left side.
@@ -80,11 +80,35 @@ test('a saved clip is one video, with the camera of a friend who agreed drawn on
   expect(Math.max(...found.bar)).toBeLessThan(90)
   if (process.env.GG_FRAME) writeFileSync(process.env.GG_FRAME, Buffer.from(found.picture.split(',')[1], 'base64'))
 
+  // A folder the player picks, such as a shared drive's, takes the clips from then on. The system's
+  // picker cannot be driven, so its answer is given for it.
+  const shared = mkdtempSync(join(tmpdir(), 'gg-shared-'))
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, shared)
+  await main.getByRole('button', { name: 'Settings' }).click()
+  await main.getByRole('button', { name: 'Save clips to…' }).click()
+  await expect(main.getByText(shared)).toBeVisible()
+  await main.getByRole('button', { name: 'Close' }).click()
+  await main.waitForTimeout(5500)
+  await main.getByRole('button', { name: /Save clip/ }).click()
+  await expect.poll(() => readdirSync(shared).length, { timeout: 30_000 }).toBe(1)
+  expect(readdirSync(shared)[0]).toContain(' Nash.mp4')
+  expect(files()).toHaveLength(1)
+
+  // If that folder is gone, say a drive that is not running, the clip still lands somewhere.
+  rmSync(shared, { recursive: true })
+  await main.waitForTimeout(5500)
+  await main.getByRole('button', { name: /Save clip/ }).click()
+  await expect.poll(() => files().length, { timeout: 30_000 }).toBe(2)
+  await expect(main.getByText(/clips folder is not there/)).toBeVisible()
+  expect(existsSync(shared)).toBe(false)
+
   // The overlay has its own button, which asks the main window to save. Saves are at least 5 s apart.
-  await main.waitForTimeout(3000)
+  await main.waitForTimeout(5500)
   const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
   await overlay.getByRole('button', { name: 'Save clip' }).first().click()
-  await expect.poll(() => files().length, { timeout: 30_000 }).toBe(2)
+  await expect.poll(() => files().length, { timeout: 30_000 }).toBe(3)
   expect(errors).toEqual([])
   await app.close()
 })

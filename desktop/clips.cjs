@@ -10,8 +10,21 @@ const safe = (name) => {
   return /^\.*$/.test(plain) ? 'clip' : plain
 }
 
-function register({ app, ipcMain, desktopCapturer, globalShortcut, screen, shell, main, overlay, quiet, note }) {
-  const folder = () => process.env.GG_CLIPS_DIR || path.join(app.getPath('videos'), 'GGOverlay Clips')
+function register({ app, dialog, ipcMain, desktopCapturer, globalShortcut, screen, shell, main, overlay, quiet, note }) {
+  const usual = () => process.env.GG_CLIPS_DIR || path.join(app.getPath('videos'), 'GGOverlay Clips')
+  // A folder the player picked, say one that a drive app keeps in step with the group. Only the
+  // system's own picker sets it, so a page can never choose where files go.
+  const choice = () => path.join(app.getPath('userData'), 'clips-folder.json')
+  const chosen = () => {
+    try {
+      const { folder } = JSON.parse(fs.readFileSync(choice(), 'utf8'))
+      return typeof folder === 'string' && path.isAbsolute(folder) ? folder : null
+    } catch {
+      return null
+    }
+  }
+  const folder = () => chosen() ?? usual()
+  const where = () => ({ path: folder(), chosen: !!chosen() })
   // Only the main window records.
   const ours = (e) => !!main() && e.sender === main().webContents
 
@@ -22,15 +35,37 @@ function register({ app, ipcMain, desktopCapturer, globalShortcut, screen, shell
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
     return (sources.find((s) => s.display_id === String(display.id)) ?? sources[0])?.id ?? null
   })
-  ipcMain.handle('clips:write', async (e, dir, file, data) => {
+  ipcMain.handle('clips:folder', (e) => (ours(e) ? where() : null))
+  ipcMain.handle('clips:choose', async (e) => {
+    if (!ours(e)) return null
+    const picked = await dialog.showOpenDialog(main(), { title: 'Save clips to', defaultPath: folder(), properties: ['openDirectory', 'createDirectory'] })
+    if (!picked.canceled && picked.filePaths[0]) await fs.promises.writeFile(choice(), JSON.stringify({ folder: picked.filePaths[0] }))
+    return where()
+  })
+  ipcMain.handle('clips:usual', async (e) => {
+    if (!ours(e)) return null
+    await fs.promises.rm(choice(), { force: true })
+    return where()
+  })
+  /** Resolves to true when the chosen folder could not be used and the file went to the usual one. */
+  ipcMain.handle('clips:write', async (e, file, data) => {
     if (!ours(e) || !(data instanceof Uint8Array) || !String(file).endsWith('.mp4')) throw new Error('refused')
-    // No folder name means the clips folder itself.
-    const into = dir ? path.join(folder(), safe(dir)) : folder()
-    await fs.promises.mkdir(into, { recursive: true })
-    await fs.promises.writeFile(path.join(into, safe(file)), data)
+    const picked = chosen()
+    if (picked) {
+      // Not created if missing: a drive that is not there must not become a folder nobody else sees.
+      try {
+        await fs.promises.writeFile(path.join(picked, safe(file)), data)
+        return false
+      } catch (error) {
+        note(`Clip folder ${picked} could not be used: ${error.code ?? error.message}`)
+      }
+    }
+    await fs.promises.mkdir(usual(), { recursive: true })
+    await fs.promises.writeFile(path.join(usual(), safe(file)), data)
+    return !!picked
   })
   ipcMain.on('clips:open', async () => {
-    await fs.promises.mkdir(folder(), { recursive: true })
+    if (!chosen()) await fs.promises.mkdir(usual(), { recursive: true })
     shell.openPath(folder())
   })
   let armed = false

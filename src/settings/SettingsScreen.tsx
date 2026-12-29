@@ -6,6 +6,7 @@ import { defaults, LIMITS, resetLayout, resetSettings, type Settings } from '../
 import { OpenSettings } from '../app/OpenSettings'
 import { BLOCKED, chooseCameras } from '../cams/camera'
 import { CameraPicker } from '../cams/CameraPicker'
+import { ClipFolderChoice } from '../clips/ClipControls'
 import { desktopClips } from '../clips/desktop'
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { integration } from '../core/integrations'
@@ -110,6 +111,7 @@ export function SettingsScreen({ arrange }: { arrange?: () => void }) {
                   <input type="checkbox" checked={s.clipMic} onChange={(e) => updateSettings({ clipMic: e.currentTarget.checked })} /> Include my microphone
                 </label>
                 <p class="muted">📼 or Ctrl+Shift+S saves the last 30 seconds: your screen and everything you hear, including friends' voices.</p>
+                {!isOverlay && <ClipFolderChoice />}
                 <button onClick={() => desktopClips!.openFolder()}>Open clips folder</button>
               </>
             )}

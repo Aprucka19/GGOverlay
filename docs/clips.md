@@ -9,7 +9,7 @@ no OBS, Game Bar or anything else to install.
   screen or the overlay) or `Ctrl+Shift+S` saves a clip.
 - **Friends:** press **Include my camera** when asked, once. Nothing else.
 
-Each clip is one video in `Videos\GGOverlay Clips`, named by date and time:
+Each clip is one video in `Videos\GGOverlay Clips`, named by date, time and who saved it:
 
 - the screen the overlay is on,
 - everything the computer plays (so friends' voices in Discord) and your microphone,
@@ -19,6 +19,20 @@ Each clip is one video in `Videos\GGOverlay Clips`, named by date and time:
 The file appears a few seconds after pressing Save: it waits for friends' cameras, then draws them on.
 A camera that arrives too late, or a failure while drawing, leaves separate `… camera.mp4` files
 instead, so nothing is lost.
+
+## Sharing clips with the group
+
+GGOverlay does not upload anything itself. It saves into a folder, and a drive app does the rest:
+
+1. One person makes a folder in Google Drive (or OneDrive) and invites the others by name. Do not use
+   "anyone with the link": clips hold faces and voices.
+2. Whoever records installs [Google Drive for desktop](https://www.google.com/drive/download/) (or uses
+   OneDrive) and adds the shared folder as a shortcut in their own drive.
+3. In GGOverlay: ⚙️ → Clips → **Save clips to…**, and pick that folder.
+
+Everyone else just opens the shared folder. If the folder cannot be used when a clip is saved, for
+instance because the drive app is not running, the clip goes to `Videos\GGOverlay Clips` and a note
+says so. Clips take up the folder owner's storage, at about 20 to 40 MB each.
 
 ## Trying the layout alone
 

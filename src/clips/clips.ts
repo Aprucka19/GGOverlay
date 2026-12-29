@@ -198,8 +198,10 @@ export function startClips() {
   }
 
   const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
-  const write = (file: string, data: Uint8Array) => desktopClips!.write('', file, data)
-  const cameraFile = (stamp: string, id: string) => `${stamp} ${fileName(nameOf(id) ?? 'Friend')} camera.mp4`
+  // Named for whoever saved it too, as a shared folder gets clips from several people.
+  const myName = () => fileName(nameOf(getApp().meId) ?? 'Me')
+  const write = (file: string, data: Uint8Array) => desktopClips!.write(file, data)
+  const cameraFile = (stamp: string, id: string) => `${stamp} ${myName()} - ${fileName(nameOf(id) ?? 'Friend')} camera.mp4`
 
   async function save() {
     const app = getApp()
@@ -226,20 +228,22 @@ export function startClips() {
       if (mine) cameras.set(app.meId, mine)
       // In the players' order, so everyone keeps the same place from clip to clip.
       const inOrder = players().filter((p) => cameras.has(p.id))
+      const name = `${stamp} ${myName()}.mp4`
+      const saved = (elsewhere: boolean, message = 'Clip saved') =>
+        elsewhere ? say('Your clips folder is not there, so the clip is in Videos', 15_000) : say(message, message === 'Clip saved' ? 6000 : 15_000)
       try {
         const faces = inOrder.map((p) => ({
           name: p.name,
           video: cameras.get(p.id)!,
           drinks: (before: number) => drinksLabel(sipsAt(tallies, savedAt - before * 1000, p.id)),
         }))
-        await write(`${stamp}.mp4`, faces.length ? await compose(screen, faces) : screen)
-        say('Clip saved')
+        saved(await write(name, faces.length ? await compose(screen, faces) : screen))
       } catch (e) {
         // Better several files than a lost moment.
         console.warn('clip', e)
-        await write(`${stamp}.mp4`, screen)
+        const elsewhere = await write(name, screen)
         for (const p of inOrder) await write(cameraFile(stamp, p.id), cameras.get(p.id)!)
-        say('Clip saved, with the cameras as separate files', 15_000)
+        saved(elsewhere, 'Clip saved, with the cameras as separate files')
       }
     } catch (e) {
       console.warn('clip', e)

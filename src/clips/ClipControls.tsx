@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'preact/hooks'
 import { pressClip, updateSettings, useApp } from '../app/controller'
 import { NO_CLIPS } from './clips'
-import { desktopClips } from './desktop'
+import { desktopClips, type ClipFolder } from './desktop'
 
 /** The game screen's part: save a clip, or agree to be in a friend's. */
 export function ClipCard() {
@@ -25,6 +26,23 @@ export function ClipCard() {
       {c.camera && <p class="muted">● Your camera is on for clips{c.others.length > 0 && ` (${c.others.join(', ')})`}.</p>}
       {c.note && <p role="status">{c.note}</p>}
     </div>
+  )
+}
+
+/** Where clips are saved. A folder kept in step by Google Drive or OneDrive shares them. */
+export function ClipFolderChoice() {
+  const [folder, setFolder] = useState<ClipFolder | null>(null)
+  useEffect(() => void desktopClips!.folder().then(setFolder), [])
+  return (
+    <>
+      <p class="muted">
+        Saving clips to <b>{folder?.path}</b>. Pick a shared Google Drive or OneDrive folder and the group gets every clip.
+      </p>
+      <div class="row">
+        <button onClick={() => void desktopClips!.chooseFolder().then(setFolder)}>Save clips to…</button>
+        {folder?.chosen && <button onClick={() => void desktopClips!.usualFolder().then(setFolder)}>Use my Videos folder</button>}
+      </div>
+    </>
   )
 }
 

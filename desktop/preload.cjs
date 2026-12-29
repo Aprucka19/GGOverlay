@@ -59,7 +59,10 @@ contextBridge.exposeInMainWorld('ggDetect', {
 contextBridge.exposeInMainWorld('ggClips', {
   platform: process.platform,
   source: () => ipcRenderer.invoke('clips:source'),
-  write: (folder, file, data) => ipcRenderer.invoke('clips:write', String(folder), String(file), data),
+  write: (file, data) => ipcRenderer.invoke('clips:write', String(file), data),
+  folder: () => ipcRenderer.invoke('clips:folder'),
+  chooseFolder: () => ipcRenderer.invoke('clips:choose'),
+  usualFolder: () => ipcRenderer.invoke('clips:usual'),
   openFolder: () => ipcRenderer.send('clips:open'),
   setArmed: (on) => ipcRenderer.send('clips:armed', !!on),
   onKey: listen('clips:key'),

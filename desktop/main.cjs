@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell, systemPreferences } = require('electron')
+const { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, screen, shell, systemPreferences } = require('electron')
 const path = require('node:path')
 const { createSummoner } = require('./summon.cjs')
 const updates = require('./updates.cjs')
@@ -291,7 +291,7 @@ else {
       if (!globalShortcut.register(keys, run)) console.warn(`Shortcut ${keys} is taken by another app`)
 
     spotify.register(ipcMain, { shell, clipboard })
-    clips.register({ app, ipcMain, desktopCapturer, globalShortcut, screen, shell, main: () => main, overlay: () => overlay, quiet, note })
+    clips.register({ app, dialog, ipcMain, desktopCapturer, globalShortcut, screen, shell, main: () => main, overlay: () => overlay, quiet, note })
     ipcMain.on('overlay:arrange', () => command('arrange'))
     ipcMain.on('app:quit', () => app.quit())
     ipcMain.on('overlay:set', (_e, visible) => setOverlay(visible))
