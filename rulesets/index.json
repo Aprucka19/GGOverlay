@@ -33,7 +33,8 @@
     "name": "WE'RE ALL IN!",
     "author": "Nash",
     "description": "Win the minigames. Bets, chips and stars don't count. A tie or a cancelled round: nobody drinks.",
-    "rules": 2
+    "rules": 2,
+    "game": "were-all-in"
   },
   {
     "file": "winecraft.json",

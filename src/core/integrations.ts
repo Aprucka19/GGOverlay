@@ -48,6 +48,11 @@ export const INTEGRATIONS: Integration[] = [
     ],
   },
   {
+    id: 'were-all-in',
+    name: "WE'RE ALL IN!",
+    events: [{ id: 'duel-loss', label: 'A player loses a 1v1 minigame', note: '1v1 only, read from the screen on Windows', like: /loses? a (1v1|duel)/i }],
+  },
+  {
     id: 'minecraft',
     name: 'Minecraft: Java Edition',
     events: [

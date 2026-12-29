@@ -13,6 +13,7 @@ import type { Detection } from '../../src/detect/autofire'
 const require = createRequire(import.meta.url)
 const { createSts2Source } = require('../../desktop/detect/sts2.cjs')
 const { createMinecraftSource } = require('../../desktop/detect/minecraft.cjs')
+const { createMatch } = require('../../desktop/detect/were-all-in.cjs')
 
 type Found = Omit<Detection, 'game'>
 /** Plays a scene through the real detector and returns what this computer reported. Needs fake timers. */
@@ -104,7 +105,30 @@ const minecraft = (...lines: string[]): Scene => () =>
   })
 const typed = minecraft('[13:25:23] [Render thread/INFO]: [CHAT] <Sam> Ivy_1 was slain by Sam', '[13:25:23] [Render thread/INFO]: [Not Secure] [CHAT] <Sam> Ivy_1 has made the advancement [Free the End]')
 
+// WE'RE ALL IN! Text as Windows' recogniser reads it from the window.
+
+const VS = { header: ['sunflower9k vs Pip', '3 - Jumping Through Hoops - 0'] }
+const WON = { winner: ['WINNER', 'Pip'] }
+
+/** One frame a second, as `[frame, seconds]`. */
+const watched = (...scene: [object, number][]) => async () => {
+  const found: Found[] = []
+  const match = createMatch({ emit: (f: Found) => found.push(f), me: () => 'sunflower9k' })
+  let now = 0
+  for (const [frame, seconds] of scene) for (let i = 0; i < seconds; i++) match.feed(frame, (now += 1000))
+  return found
+}
+
 export const EXAMPLES: Record<string, Record<string, Example>> = {
+  'were-all-in': {
+    'duel-loss': {
+      happens: { 'the other player is on the last winner screen': watched([VS, 10], [WON, 3], [{}, 20]) },
+      not: {
+        'a round won, with the minigame still going': watched([VS, 10], [WON, 3], [VS, 30]),
+        'a winner screen with no 1v1 before it': watched([WON, 3], [{}, 20]),
+      },
+    },
+  },
   sts2: {
     death: {
       happens: {
