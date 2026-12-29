@@ -61,7 +61,11 @@ export interface Player {
   joinedCounters: Record<string, number>
   /** Absent until they connect a game. */
   link?: Link
+  /** Their Drink cameras setting, to tell the others why there is no picture. Absent from older versions. */
+  camera?: CameraMode
 }
+
+export type CameraMode = 'off' | 'watch' | 'share'
 
 export interface GameEvent {
   seq: number
@@ -114,6 +118,7 @@ export type Action =
   /** `key` marks a detection, naming the moment so several machines can report it. */
   | { type: 'trigger'; ruleId: string; targetId?: string; key?: string }
   | { type: 'link'; link: Link | null }
+  | { type: 'camera'; mode: CameraMode }
   /** Start a meeting without a rule, change what it is about, vote in it, or end it. */
   | { type: 'meet' }
   /** Ask the team to stop the clock, or to start it again if it is stopped. */

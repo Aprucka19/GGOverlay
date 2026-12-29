@@ -143,10 +143,11 @@ The host owns it, like scores (`src/core/rounds.ts`, `GameState.rounds`).
 - **Never presses Done:** the round expires after 60 s plus 3 s a sip, at most 3 minutes.
 - **Disconnects:** after about 20 s of silence the host stops waiting for them.
 - **No camera, or cameras off:** a 🍺 tile with their name, and Done works the same. So the tiles
-  appear even if nobody uses cameras. Once you owe nothing, **Hide** dismisses them for you.
+  appear even if nobody uses cameras. A friend's tile says why there is no picture: "Cameras off", "Only
+  watching", or "Connecting video…". If they are sharing and yours are off, it offers **Turn on video**. Once you owe nothing, **Hide** dismisses them for you.
 - Undo closes that call's round. Reset clears all; removing a player drops them.
 - **Mixed versions:** a host on 2.1.0 opens no rounds. A guest on 2.1.0 cannot press Done, so their
-  host waits out the timer.
+  host waits out the timer. 2.3.2 and older do not report their camera setting, so those tiles give no reason.
 
 ### Video
 

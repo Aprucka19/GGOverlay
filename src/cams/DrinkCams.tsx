@@ -93,7 +93,7 @@ export function DrinkCams({ awake = false, arranging = false, spot = DEFAULT_VID
                 const waiting = tiles.get(p.id)
                 return (
                   <li key={p.id} data-player={p.name} class={waiting ? 'waiting' : 'done'}>
-                    {stream ? <Video stream={stream} mirror={mine} /> : <NoCamera mine={mine} icon="🍺" />}
+                    {stream ? <Video stream={stream} mirror={mine} /> : <NoCamera player={p} peer={peer} icon="🍺" />}
                     <span>
                       {p.name} <small>{waiting ? (owes(p.id) ? describeSips(owes(p.id)) : 'drinking…') : '✓ done'}</small>
                     </span>

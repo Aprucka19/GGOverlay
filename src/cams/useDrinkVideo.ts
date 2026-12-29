@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { sendSignal, useApp } from '../app/controller'
+import { act, sendSignal, useApp } from '../app/controller'
 import { desktop } from '../app/desktop'
 import { connectRoom, onSignal, sendToRoom } from './bridge'
 import { cameraProblem, MEETING_VIDEO, openCamera, VIDEO } from './camera'
@@ -34,6 +34,16 @@ export function useDrinkVideo(inRound: boolean) {
   const [problem, setProblem] = useState('')
   const players = useRef(game?.players)
   players.current = game?.players
+
+  // Tell the others, so a missing picture can say why. Not kept in step with what the room holds: one
+  // player's two devices would take turns correcting each other. A phone used as a remote stays quiet.
+  const told = useRef(false)
+  const me = game?.players.find((p) => p.id === app.meId)
+  useEffect(() => {
+    if (!me || isOverlay) return
+    if (desktop || mode !== 'off' || told.current || !me.camera) act({ type: 'camera', mode })
+    told.current = mode !== 'off'
+  }, [mode, !!me, app.code])
 
   // No links at all unless there could be something to show.
   const connect = active && mode !== 'off' && (game?.options?.drinkCheck !== false || !!game?.meeting) && !!game?.players.some((p) => p.id === app.meId)

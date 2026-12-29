@@ -21,6 +21,8 @@
 /* Offered in my own tile while cameras are off; above Done, wherever the tile puts that. */
 .nocam { flex-direction: column; gap: 4px; }
 .nocam i { font-style: normal; line-height: 1; }
+.nocam em { font-style: normal; font-size: .85rem; line-height: 1.1; text-align: center; }
+.cams.column .nocam:has(em) { padding-bottom: 28px; font-size: 1.6rem; }
 .cams li .nocam .camera-on, .meeting .bottles .nocam .camera-on { position: static; width: auto; min-height: 0; padding: 4px 10px; font-size: .85rem; border: 2px solid var(--line); border-radius: 8px; }
 .cams.column li .nocam:has(.camera-on) { justify-content: flex-start; padding-top: 8px; font-size: 1.6rem; }
 /* On a small screen the tile has no room above Done, so only the camera shows, beside it. */

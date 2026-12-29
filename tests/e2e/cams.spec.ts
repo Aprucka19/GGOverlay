@@ -73,6 +73,7 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
     await expect.poll(() => playing(page, name), { timeout: 20_000 }).toBeGreaterThan(0.5)
   await expect.poll(async () => (await sending(host)).tracks).toBe(2)
   await expect(watcher.locator('.cams li[data-player="Wes"] video')).toHaveCount(0)
+  await expect(host.locator('.cams li[data-player="Wes"]')).toContainText('Only watching')
   if (process.env.SHOTS) await host.screenshot({ path: `${process.env.SHOTS}/cams.png`, fullPage: true })
 
   // The strip cannot be hidden while it holds a Done button you still owe.
@@ -108,5 +109,14 @@ test('cameras go up while someone owes a drink and stop at Done', async ({ brows
   await setCameras(guest, 'off')
   await expect(host.locator('.cams li video')).toHaveCount(0)
   await expect(host.locator('.cams li')).toContainText('Gus')
+  await expect(host.locator('.cams li')).toContainText('Cameras off')
+
+  // Someone whose cameras are still off is offered the picture, right where it is missing.
+  await guest.locator('.cams').getByRole('button', { name: 'Done' }).click()
+  await setCameras(watcher, 'off')
+  await watcher.getByRole('button', { name: /Someone is killed/ }).click()
+  await watcher.locator('.player', { hasText: 'Hanna' }).click()
+  await watcher.locator('.cams').getByRole('button', { name: 'Turn on video' }).click()
+  await expect.poll(() => playing(watcher, 'Hanna'), { timeout: 20_000 }).toBeGreaterThan(0.5)
   expect(errors).toEqual([])
 })

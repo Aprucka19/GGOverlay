@@ -70,12 +70,20 @@ async function read() {
   }
 }
 
-/** A Spotify Jam invite link, or null. The same rule as src/core/jam.ts. */
+/** The Spotify Jam invite in a text, or null. The same rule as src/core/jam.ts. */
 function jamLink(input) {
-  if (typeof input !== 'string' || input.length > 500) return null
+  if (typeof input !== 'string' || input.length > 4000) return null
+  for (const word of input.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').split(/[\s<>"'“”‘’()[\]]+/)) {
+    const url = invite(word.replace(/[.,;:!?…]+$/, '').replace(/^(?=(spotify\.link|open\.spotify\.com)\/)/i, 'https://'))
+    if (url) return url
+  }
+  return null
+}
+
+function invite(link) {
   let url
   try {
-    url = new URL(input.trim())
+    url = new URL(link)
   } catch {
     return null
   }
@@ -93,7 +101,7 @@ function register(ipcMain, { shell, clipboard }) {
     return !!url
   })
   // Hands the page the clipboard only when it holds a Jam link.
-  ipcMain.handle('jam:clipboard', () => jamLink(clipboard.readText()))
+  ipcMain.handle('jam:clipboard', async () => jamLink(await clipboard.readText()))
   if (process.platform !== 'darwin') return
   ipcMain.handle('spotify:read', read)
   ipcMain.handle('spotify:command', async (_e, name, value) => {

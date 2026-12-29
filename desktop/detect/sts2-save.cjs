@@ -18,6 +18,7 @@ function readSave(text) {
   const floors = (save.map_point_history ?? []).flatMap((act, a) => act.map((f, i) => ({ id: `${a}.${i}`, stats: f.player_stats ?? [] })))
   return {
     run: save.start_time,
+    floors: floors.length,
     players: (save.players ?? []).map((p) => ({
       id: String(p.net_id),
       curses: (p.deck ?? []).map((c) => c.id).filter((id) => CURSES.has(id)),
@@ -30,7 +31,13 @@ function readSave(text) {
 
 /** One `curse` event per curse card that was not in the deck at the last look. */
 function newCurses(before, after) {
-  if (!before || before.run !== after.run) return []
+  if (!before) return []
+  // The first save of a run can come after its opening room, which may have given a curse already.
+  // Further in, a different run is an old one being continued, and its curses are old too.
+  if (before.run !== after.run) {
+    if (after.floors > 1 || !(after.run > before.run)) return []
+    before = { players: [] }
+  }
   const events = []
   for (const player of after.players) {
     const had = [...(before.players.find((p) => p.id === player.id)?.curses ?? [])]

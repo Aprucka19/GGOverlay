@@ -264,7 +264,7 @@ test('the desktop app opens only Spotify Jam links', async () => {
     const opened: string[] = []
     Object.assign(globalThis, { opened, copied: '' })
     shell.openExternal = async (url) => void opened.push(url)
-    clipboard.readText = () => (globalThis as any).copied
+    clipboard.readText = async () => (globalThis as any).copied
   })
   const copy = (text: string) => app.evaluate((_e, t) => void Object.assign(globalThis, { copied: t }), text)
 
@@ -274,11 +274,13 @@ test('the desktop app opens only Spotify Jam links', async () => {
 
   await main.getByLabel('Your name').fill('Desk')
   await main.getByRole('button', { name: 'Host game' }).click()
-  await copy('https://spotify.link/ZlnQyFbuLIb\n')
   await main.getByRole('button', { name: '🎵 Jam' }).click()
+  await main.getByRole('button', { name: 'Share the Jam link I copied' }).click()
+  await expect(main.getByText('The last thing you copied has no Jam link in it')).toBeVisible()
+  await copy('Join my Jam on Spotify https://spotify.link/jH1zNjsQf9b\n')
   await main.getByRole('button', { name: 'Share the Jam link I copied' }).click()
   await main.getByRole('button', { name: 'Close' }).click()
   await main.getByRole('button', { name: 'Join Jam' }).click()
-  await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual(['https://spotify.link/ZlnQyFbuLIb'])
+  await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual(['https://spotify.link/jH1zNjsQf9b'])
   await app.close()
 })

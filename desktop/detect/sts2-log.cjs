@@ -34,6 +34,7 @@ function createParser() {
   let at = '0.0.0'
   let encounter = ''
   let abandoned = false
+  let discarded = false // an old run thrown away from the main menu: not something that happened tonight
   let step = 0
   let votes = new Map()
   let picks = new Map() // player -> index, for the current chest
@@ -53,6 +54,7 @@ function createParser() {
       const next = `${m[1]}.${m[2]}.${m[3]}`
       if (next !== at) {
         at = next
+        votes = new Map()
         picks = new Map()
         relics = new Map()
         contested = new Set()
@@ -61,7 +63,8 @@ function createParser() {
     }
     if (line.includes('Embarking on a ')) {
       counts.clear()
-      abandoned = false
+      abandoned = discarded = false
+      votes = new Map()
       step = 0
       at = '0.0.0'
       return [{ type: 'run-start', at }]
@@ -72,12 +75,15 @@ function createParser() {
     if ((m = DIED.exec(line))) return died(m[1])
     // Giving up is logged as a loss, but nobody died.
     if (line.includes('Abandoning an in-progress run')) abandoned = true
+    if (/Abandoning .*run from main menu/.test(line)) abandoned = discarded = true
     if (LOST.test(line)) return abandoned ? [] : died(localId ?? '1')
 
     if ((m = VOTE.exec(line))) {
       const [, player, gen, col, row] = m
       // A single-player run logs no location, only the vote, which is the move itself.
       if (player === '1' && gen !== undefined) at = `s${++step}.${col}.${row}`
+      // Its votes never count as split. They must not linger either: this parser outlives the run and the log.
+      if (player === '1') return []
       if (gen === undefined) votes.delete(player)
       else votes.set(player, { gen, coord: `${col},${row}` })
       return []
@@ -113,7 +119,11 @@ function createParser() {
       return events
     }
     if (ENEMY_MOVE.test(line)) return [{ type: 'enemy-move', at }]
-    if (line.includes('Saved run history:')) return [{ type: 'run-end', at }]
+    if (line.includes('Saved run history:')) {
+      const old = discarded
+      if (old) abandoned = discarded = false
+      return old ? [] : [{ type: 'run-end', at }]
+    }
     return []
   }
 

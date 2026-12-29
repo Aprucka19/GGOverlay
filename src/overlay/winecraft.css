@@ -75,7 +75,7 @@
 .theme-minecraft .why-info { --art: url('./winecraft/dragon.svg'); }
 /* The same bottle stands in where there is no camera. */
 .theme-minecraft .nocam i { font-size: 0; width: 60%; flex: 0 1 62px; background: url('./winecraft/bottle.svg') center / contain no-repeat; }
-.theme-minecraft .cams.column .nocam:has(.camera-on) i { flex-basis: 40px; }
+.theme-minecraft .cams.column .nocam:has(.camera-on, em) i { flex-basis: 40px; }
 .theme-minecraft .splash .tally { background: var(--kraft); color: var(--ink); border: 3px solid var(--ink); }
 .theme-minecraft .splash { z-index: 3; }
 

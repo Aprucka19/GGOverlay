@@ -61,6 +61,12 @@ describe('Spotify Jam links', () => {
     for (const url of bad) expect([url, jamLink(url), desktopJamLink(url)]).toEqual([url, null, null])
   })
 
+  it('finds the link in whatever was copied with it', () => {
+    const url = 'https://spotify.link/jH1zNjsQf9b'
+    const copied = [`Join my Jam on Spotify ${url}`, `${url}\n${url}`, `\u200b${url}\u2060`, `\ufeff${url}`, `<${url}>`, `"${url}"`, `(${url}).`, `Jam: ${url}!`, 'spotify.link/jH1zNjsQf9b', `<a href="${url}?si=1">Jam</a>`]
+    for (const text of copied) expect([text, jamLink(text), desktopJamLink(text)]).toEqual([text, url, url])
+  })
+
   it('drops the query, which can redirect a short link', () => {
     const url = ' https://spotify.link/abc123?$fallback_url=https://evil.example#x '
     expect(jamLink(url)).toBe('https://spotify.link/abc123')

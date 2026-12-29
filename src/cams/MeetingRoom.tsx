@@ -63,7 +63,7 @@ export function MeetingRoom({ app, meeting, peers, camera, problem, floating }: 
           const said = meeting.votes[p.id]
           return (
             <li key={p.id} data-player={p.name} class={p.id === meeting.about ? 'accused' : ''}>
-              {stream ? <Video stream={stream} mirror={p.id === app.meId} /> : <NoCamera mine={p.id === app.meId} icon="🍷" />}
+              {stream ? <Video stream={stream} mirror={p.id === app.meId} /> : <NoCamera player={p} peer={peers.get(p.id)} icon="🍷" />}
               <button aria-pressed={p.id === meeting.about} title={onTrial || meeting.clock ? undefined : `Make it about ${p.name}`} disabled={onTrial || !!meeting.clock} onClick={() => propose(p.id)}>
                 {p.name} <small>{drinksFromSips(p.sips)}</small>
               </button>

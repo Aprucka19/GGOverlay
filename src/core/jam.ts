@@ -6,15 +6,27 @@ export interface Jam {
 }
 
 /**
- * The link if it is one of the two forms a Jam invite takes, else null. Another player's text ends up
- * opened on this computer, so anything else is refused, and the query is dropped: short links accept
- * parameters that change where they lead. desktop/spotify.cjs holds the same rule.
+ * The Jam invite in what was pasted, or null. Spotify and chat apps copy more than the link: a sentence,
+ * brackets, invisible characters. desktop/spotify.cjs holds the same rule.
  */
 export function jamLink(input: unknown): string | null {
-  if (typeof input !== 'string' || input.length > 500) return null
+  if (typeof input !== 'string' || input.length > 4000) return null
+  for (const word of input.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').split(/[\s<>"'“”‘’()[\]]+/)) {
+    const url = invite(word.replace(/[.,;:!?…]+$/, '').replace(/^(?=(spotify\.link|open\.spotify\.com)\/)/i, 'https://'))
+    if (url) return url
+  }
+  return null
+}
+
+/**
+ * The link if it is one of the two forms a Jam invite takes, else null. Another player's text ends up
+ * opened on this computer, so anything else is refused, and the query is dropped: short links accept
+ * parameters that change where they lead.
+ */
+function invite(link: string): string | null {
   let url: URL
   try {
-    url = new URL(input.trim())
+    url = new URL(link)
   } catch {
     return null
   }

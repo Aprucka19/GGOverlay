@@ -21,9 +21,9 @@ export function JamBox() {
   if (!snap) return null
   const { jam, players } = snap.game
 
-  const share = (input: string | null) => {
+  const share = (input: string | null, copied = false) => {
     const url = jamLink(input)
-    setProblem(url ? '' : 'That is not a Jam link. In Spotify: your Jam → Invite → Share link.')
+    setProblem(url ? '' : `${copied ? 'The last thing you copied has no Jam link in it' : 'That is not a Jam link'}. In Spotify: your Jam → Invite → Share link.`)
     if (!url) return
     act({ type: 'jam', url })
     setText('')
@@ -51,7 +51,7 @@ export function JamBox() {
           <p class="muted">
             Start a Jam in Spotify (needs Premium), choose Invite → Share link, then {desktop ? 'press the button below' : 'paste it below'}.
           </p>
-          {desktop && <button onClick={async () => share(await desktop!.jamFromClipboard())}>Share the Jam link I copied</button>}
+          {desktop && <button onClick={async () => share(await desktop!.jamFromClipboard(), true)}>Share the Jam link I copied</button>}
           {!inOverlay && (
             <form
               class="row"

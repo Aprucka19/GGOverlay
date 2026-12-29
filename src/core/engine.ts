@@ -217,6 +217,12 @@ export function apply(state: GameState, actorId: string, action: Action, now: nu
       if (!me || JSON.stringify(me.link) === JSON.stringify(link)) return state
       return { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, link } : p)) }
     }
+    case 'camera': {
+      const { mode } = action
+      const me = state.players.find((p) => p.id === actorId)
+      if (!me || me.camera === mode || !['off', 'watch', 'share'].includes(mode)) return state
+      return { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, camera: mode } : p)) }
+    }
     case 'meet': {
       const me = state.players.find((p) => p.id === actorId)
       if (!me || state.meeting) return state

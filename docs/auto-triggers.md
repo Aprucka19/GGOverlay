@@ -138,17 +138,17 @@ HP watcher from monster-move lines, and campfire heals from the save.
 
 | Rule | Source | Host / joiner | How far to trust it |
 |---|---|---|---|
-| r0 dies in a fight | log | both | Replayed. Live, giving up a run fired it wrongly; fixed, not retried live. The last player to fall gets no death line, so losing the encounter counts too |
+| r0 dies in a fight | log | both | Replayed. Live, giving up a run fired it wrongly, and so did abandoning an old one from the main menu; both fixed, not retried live. The last player to fall gets no death line, so losing the encounter counts too |
 | r1 loses 20+ HP in one enemy turn | screen + log | both, Mac only | **Experimental.** Live with the threshold lowered to 5 (a 6 HP hit fired). Misses damage taken outside the enemy turn (by design) |
 | r2 finishes a fight without losing HP | save | host | Matches run history's meaning (`damage_taken` 0). Unverified that the save already holds the fight's figure when the win is logged |
 | r3 uses a potion | log | both | Good. Replayed, exact. Live |
 | r4 heals at a campfire | log | both | Good. Replayed, exact |
 | r5 loses rock-paper-scissors | log + save | host | **Unverified.** The session had no contested relic. The log shows the contest; only the save shows who won |
-| r6 loses a split map vote | log | both | Unit-tested. The session had 72 moves and no split, so never seen for real |
-| r7 gets a curse | save | host | Curses in the session came from events, which the log does not record, so only the save works. Unverified live. Reported when the room ends |
+| r6 loses a split map vote | log | both | Unit-tested, never seen for real. Live, it fired wrongly when a co-op run followed a solo one: the last solo vote was still counted. Fixed and replayed on that night's logs |
+| r7 gets a curse | save | host | Curses in the session came from events, which the log does not record, so only the save works. Unverified live. Reported when the room ends. A curse from a run's opening room used to be missed; fixed, unit-tested |
 | r8 elite defeated | log | both | Good. Replayed, exact |
 | r9 boss defeated | log | both | Good. Replayed, exact |
-| r10 run ends | log | both | Good. Replayed, exact. Live. An abandoned run counts |
+| r10 run ends | log | both | Good. Replayed, exact. Live. A run abandoned while playing counts; one abandoned from the main menu does not |
 
 The joining player's machine writes no run save in co-op (read from the game's code, not tried),
 so r2, r5 and r7 come from the host. The host can tick "also report my teammate's" to cover them;

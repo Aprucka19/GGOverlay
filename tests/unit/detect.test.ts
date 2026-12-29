@@ -62,6 +62,21 @@ describe('Slay the Spire 2 log', () => {
     expect(run([HELLO, '[INFO] Abandoning an in-progress run (player-initiated)', lost])).toEqual([])
   })
 
+  it('ignores an old run thrown away from the main menu, but not the next one', () => {
+    const lost = '[INFO] CHARACTER.IRONCLAD has lost to encounter ENCOUNTER.SLUDGE_SPINNER_WEAK. That\'s 1 losses'
+    const saved = '[INFO] Saved run history: 1798390940.run'
+    expect(run([HELLO, '[INFO] Abandoning run from main menu', lost, saved])).toEqual([])
+    const events = run([HELLO, '[INFO] Abandoning run from main menu', lost, saved, '[INFO] Embarking on a multiplayer run', arrive(1, 1), lost, saved])
+    expect(events.map((e: any) => e.type)).toEqual(['run-start', 'death', 'run-end'])
+  })
+
+  it('does not carry a solo vote, or one from an unfinished move, into a co-op vote', () => {
+    // As logged on a real night: a solo run, the game restarted, then a co-op run where both chose the same.
+    expect(run([vote('1', 4, 1), HELLO, '[INFO] Embarking on a multiplayer run', vote(ME, 3, 1), vote(MATE, 3, 1), move(3, 1)]).map((e: any) => e.type)).toEqual(['run-start'])
+    expect(run([vote('1', 4, 1), vote(ME, 3, 1), vote(MATE, 3, 1), move(3, 1)])).toEqual([])
+    expect(run([vote('7', 5, 1), arrive(3, 1), vote(ME, 3, 2), vote(MATE, 3, 2), move(3, 2)])).toEqual([])
+  })
+
   it('tracks the position of a single-player run by its moves', () => {
     const events = run([vote('1', 3, 1), rest('1', 'HEAL'), vote('1', 3, 2), rest('1', 'HEAL')])
     expect(events.map((e: any) => e.at)).toEqual(['s1.3.1', 's2.3.2'])
@@ -101,8 +116,15 @@ describe('Slay the Spire 2 save', () => {
     const before = readSave(save({ deck: ['CARD.ASCENDERS_BANE', 'CARD.INJURY'] }))
     const after = readSave(save({ deck: ['CARD.ASCENDERS_BANE', 'CARD.INJURY', 'CARD.INJURY', 'CARD.STRIKE'] }, { deck: ['CARD.DOUBT'] }))
     expect(newCurses(before, after).map((e: any) => [e.player, e.at])).toEqual([[ME, 'CARD.INJURY.2'], [MATE, 'CARD.DOUBT.1']])
-    expect(newCurses(before, readSave(save({ deck: ['CARD.DOUBT'] }, {}, 2)))).toEqual([])
     expect(newCurses(null, after)).toEqual([])
+  })
+
+  it('counts a curse from the opening room of a new run, but not those of an old run being continued', () => {
+    const before = readSave(save({ deck: ['CARD.DOUBT'] }, {}, 5))
+    const opening = readSave(save({}, { deck: ['CARD.ASCENDERS_BANE', 'CARD.INJURY'] }, 6))
+    expect(newCurses(before, opening).map((e: any) => [e.player, e.at])).toEqual([[MATE, 'CARD.INJURY.1']])
+    expect(newCurses(before, { ...opening, floors: 2 })).toEqual([])
+    expect(newCurses(before, { ...opening, run: 4 })).toEqual([])
   })
 
   it('finds campfire rests added since the last look', () => {
