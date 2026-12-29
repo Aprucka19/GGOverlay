@@ -71,6 +71,8 @@ export interface Settings {
   wiggle: boolean
   /** Drink cameras: off, see the others, or also send mine while I owe a drink. */
   cameras: 'off' | 'watch' | 'share'
+  /** Which camera to send, by its id on this device; '' is the system's default. */
+  cameraId: string
   /** STUN and TURN servers for the cameras. */
   ice: RTCIceServer[]
   /** Camera tile width in pixels, and the strip's opacity in the overlay. */
@@ -105,6 +107,7 @@ export const defaults: Settings = {
   soundboard: 0.7,
   wiggle: true,
   cameras: 'off',
+  cameraId: '',
   ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
   camSize: 212,
   camOpacity: 1,
@@ -141,7 +144,7 @@ export const resetLayout = (s: Settings): Settings => {
 }
 
 /** Looks and timing back to how they shipped. Choices about cameras, hosted games and connections stay. */
-export const resetSettings = ({ cameras, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, game, relays, sources, ice })
+export const resetSettings = ({ cameras, cameraId, game, relays, sources, ice }: Settings): Settings => ({ ...defaults, cameras, cameraId, game, relays, sources, ice })
 export const saveSettings = (s: Settings) => write('settings', s)
 
 export interface LastRoom {

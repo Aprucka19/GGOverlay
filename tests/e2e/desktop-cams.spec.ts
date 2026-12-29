@@ -178,3 +178,37 @@ test('cameras start off, and my own tile offers to turn mine on', async () => {
   await expect(offer).toHaveCount(0)
   await app.close()
 })
+
+test('the camera can be picked from the overlay, and a missing one is not swapped for another', async () => {
+  const app = await launch()
+  const main = await app.firstWindow()
+  await main.getByLabel('Your name').fill('Obi')
+  await main.getByRole('button', { name: 'Host game' }).click()
+  await setCameras(main, 'share')
+  const [overlay] = await Promise.all([app.waitForEvent('window'), main.getByRole('button', { name: /Overlay off/ }).click()])
+  await expect(overlay.locator('.scores li')).toContainText(['Obi'])
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=overlay'))!.webContents.send('overlay:command', 'interactive')
+  })
+  await overlay.getByRole('button', { name: /Settings/ }).click()
+  const picker = overlay.getByRole('dialog').getByLabel('Camera', { exact: true })
+  await expect.poll(() => picker.locator('option').count()).toBeGreaterThan(1)
+  const id = (await picker.locator('option').nth(1).getAttribute('value'))!
+  await picker.selectOption(id)
+  await expect(picker).toHaveValue(id)
+  const saved = () => main.evaluate(() => JSON.parse(localStorage.getItem('gg.me.settings')!).cameraId)
+  await expect.poll(saved).toBe(id)
+  if (process.env.SHOTS) await overlay.screenshot({ path: `${process.env.SHOTS}/camera-picker.png`, omitBackground: true })
+
+  // A camera that has gone away stays chosen, and says so.
+  await main.evaluate(() => localStorage.setItem('gg.me.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('gg.me.settings')!), cameraId: 'unplugged' })))
+  await main.reload()
+  await main.getByRole('button', { name: 'Host game' }).click()
+  await main.getByRole('button', { name: 'Settings' }).click()
+  await expect(main.getByLabel('Camera', { exact: true })).toHaveValue('unplugged')
+  await main.getByLabel('Drink cameras').selectOption('share')
+  await main.getByLabel('Drink cameras').selectOption('watch')
+  await main.getByLabel('Drink cameras').selectOption('share')
+  await expect(main.getByText('That camera was not found')).toBeVisible()
+  await app.close()
+})
