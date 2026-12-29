@@ -7,8 +7,11 @@ export interface ClipFolder {
 
 export interface DesktopClips {
   platform: string
-  /** The id of the screen the game is on, 'test' under automated tests, or null. */
-  source(): Promise<string | null>
+  /**
+   * The id of the screen the game is on; 'display' to ask the system for it instead, as on a Mac;
+   * 'blocked' when the system refuses; 'test' under automated tests; or null.
+   */
+  source(withMic: boolean): Promise<string | null>
   /** Saves a video. True if the chosen folder could not be used and it went to the usual one. */
   write(file: string, data: Uint8Array): Promise<boolean>
   folder(): Promise<ClipFolder>

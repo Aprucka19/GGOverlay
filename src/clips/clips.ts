@@ -23,8 +23,10 @@ export interface ClipStatus {
   /** Names of friends who are recording. */
   others: string[]
   note: string
+  /** What the system is not letting clips record, until it is put right. */
+  problem: string
 }
-export const NO_CLIPS: ClipStatus = { recording: false, camera: false, others: [], note: '' }
+export const NO_CLIPS: ClipStatus = { recording: false, camera: false, others: [], note: '', problem: '' }
 
 type Message =
   | { k: 'on' | 'off'; player: string }
@@ -94,8 +96,24 @@ function testScreen() {
   return { stream, close: () => (clearInterval(timer), void audio.close()) }
 }
 
-async function screenStream() {
-  const source = await desktopClips!.source()
+const NO_SCREEN = 'Your computer is not letting clips record the screen. Allow it in System Settings, then reopen GGOverlay.'
+const NO_SOUND = 'Clips are recording without what your computer plays, so friends are not heard. Allow system audio recording in System Settings, then reopen GGOverlay.'
+
+/** The system's own capture request, the only way a Mac hands over what it plays. */
+async function displayStream() {
+  const video = { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } }
+  // Older Macs cannot give the sound at all, and the picture alone is still worth having.
+  const stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: true }).catch(() => navigator.mediaDevices.getDisplayMedia({ video }))
+  // A refused Mac hands over a sound track that has already ended, with no error.
+  const silent = !stream.getAudioTracks().some((t) => t.readyState === 'live')
+  stream.getAudioTracks().forEach((t) => t.readyState === 'ended' && stream.removeTrack(t))
+  return { stream, close: () => {}, problem: silent ? NO_SOUND : '' }
+}
+
+async function screenStream(withMic: boolean) {
+  const source = await desktopClips!.source(withMic)
+  if (source === 'blocked') throw new Error(NO_SCREEN)
+  if (source === 'display') return displayStream()
   if (source === 'test') return testScreen()
   if (!source) throw new Error('No screen to record.')
   const desktopOnly = { chromeMediaSource: 'desktop', chromeMediaSourceId: source }
@@ -107,8 +125,9 @@ async function screenStream() {
   return { stream, close: () => {} }
 }
 
-async function openGame(withMic: boolean) {
-  const screen = await screenStream()
+async function openGame(withMic: boolean, report: (problem: string) => void) {
+  const screen: { stream: MediaStream; close: () => void; problem?: string } = await screenStream(withMic)
+  report(screen.problem ?? '')
   const mic = withMic ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => undefined) : undefined
   // One track of sound: the computer's and the microphone's together.
   const mix = new AudioContext({ sampleRate: 48_000 })
@@ -163,16 +182,18 @@ export function startClips() {
     publish()
   }
 
-  const failed = (what: string) => (e: Error) => say(`Clips cannot use ${what} (${e.name === 'Error' ? e.message : e.name}).`, 15_000)
+  let problem = ''
+  const report = (found: string) => ((problem = found), publish())
+  const failed = (what: string) => (e: Error) => e.message === NO_SCREEN ? report(NO_SCREEN) : say(`Clips cannot use ${what} (${e.name === 'Error' ? e.message : e.name}).`, 15_000)
   let gameOptions = false
-  const game = part(() => openGame(gameOptions), failed('the screen'), () => publish())
+  const game = part(() => openGame(gameOptions, report), failed('the screen'), () => publish())
   let cameraId = ''
   const camera = part(() => openOwnCamera(cameraId), failed('your camera'), () => publish())
 
   let shown = ''
   function publish() {
     const others = [...recording.keys()].flatMap((id) => nameOf(id) ?? [])
-    const status: ClipStatus = { recording: !!game.recorder, camera: !!camera.recorder, others, note }
+    const status: ClipStatus = { recording: !!game.recorder, camera: !!camera.recorder, others, note, problem }
     const json = JSON.stringify(status)
     if (json === shown) return
     shown = json
@@ -189,6 +210,7 @@ export function startClips() {
     const wantGame = !!desktopClips && clips && me
     gameOptions = clipMic
     cameraId = app.settings.cameraId
+    if (!wantGame) problem = ''
     game.want(wantGame ? `on ${clipMic}` : '')
     camera.want(clipCamera && me && (wantGame || recording.size) ? `on ${cameraId}` : '')
     if (wantGame && !announced) send({ k: 'on', player: app.meId })

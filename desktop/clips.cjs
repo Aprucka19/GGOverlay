@@ -10,7 +10,7 @@ const safe = (name) => {
   return /^\.*$/.test(plain) ? 'clip' : plain
 }
 
-function register({ app, dialog, ipcMain, desktopCapturer, globalShortcut, screen, shell, main, overlay, quiet, note }) {
+function register({ app, dialog, ipcMain, desktopCapturer, globalShortcut, screen, session, shell, systemPreferences, main, overlay, quiet, note }) {
   const usual = () => process.env.GG_CLIPS_DIR || path.join(app.getPath('videos'), 'GGOverlay Clips')
   // A folder the player picked, say one that a drive app keeps in step with the group. Only the
   // system's own picker sets it, so a page can never choose where files go.
@@ -28,13 +28,49 @@ function register({ app, dialog, ipcMain, desktopCapturer, globalShortcut, scree
   // Only the main window records.
   const ours = (e) => !!main() && e.sender === main().webContents
 
-  ipcMain.handle('clips:source', async (e) => {
-    if (!ours(e)) return null
-    if (quiet) return 'test'
+  const gameScreen = async () => {
     const display = screen.getDisplayMatching((overlay() ?? main()).getBounds())
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
-    return (sources.find((s) => s.display_id === String(display.id)) ?? sources[0])?.id ?? null
+    return sources.find((s) => s.display_id === String(display.id)) ?? sources[0]
+  }
+  // A Mac gives up what it plays only to the system's capture request, not to a named screen as
+  // Windows does. GG_CLIPS_VIA_DISPLAY lets the tests drive that route elsewhere.
+  const viaDisplay = process.platform === 'darwin' || !!process.env.GG_CLIPS_VIA_DISPLAY
+
+  /** A screen's id, 'display' to ask through the capture request, 'blocked', 'test' or null. */
+  ipcMain.handle('clips:source', async (e, withMic) => {
+    if (!ours(e)) return null
+    if (quiet) return viaDisplay ? 'display' : 'test'
+    if (!viaDisplay) return (await gameScreen())?.id ?? null
+    if (process.platform === 'darwin') {
+      // macOS hands an app that never asked silence instead of an error, so ask first.
+      if (withMic) await systemPreferences.askForMediaAccess('microphone')
+      if (['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('screen'))) return 'blocked'
+    }
+    return 'display'
   })
+
+  if (viaDisplay)
+    session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+      // Refusing is an empty answer, which Electron reports by throwing.
+      const answer = (streams) => {
+        try {
+          callback(streams)
+        } catch (error) {
+          note(`Clip capture refused: ${error.message}`)
+        }
+      }
+      try {
+        if (!main() || request.frame !== main().webContents.mainFrame) return answer({})
+        // Under tests the app's own window stands in, so nobody's screen or sound is recorded.
+        const video = quiet ? request.frame : await gameScreen()
+        if (!video) return answer({})
+        answer({ video, ...(request.audioRequested && { audio: quiet ? request.frame : 'loopback' }) })
+      } catch (error) {
+        note(`Clip capture failed: ${error.message}`)
+        answer({})
+      }
+    })
   ipcMain.handle('clips:folder', (e) => (ours(e) ? where() : null))
   ipcMain.handle('clips:choose', async (e) => {
     if (!ours(e)) return null

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { pressClip, updateSettings, useApp } from '../app/controller'
+import { OpenSettings } from '../app/OpenSettings'
 import { NO_CLIPS } from './clips'
 import { desktopClips, type ClipFolder } from './desktop'
 
@@ -8,7 +9,7 @@ export function ClipCard() {
   const app = useApp()
   const c = app.clips ?? NO_CLIPS
   const ask = c.others.length > 0 && !app.settings.clipCamera
-  if (!c.recording && !c.camera && !c.note && !ask) return null
+  if (!c.recording && !c.camera && !c.note && !c.problem && !ask) return null
   return (
     <div class="card" aria-label="Clips" role="group">
       {ask && (
@@ -25,6 +26,12 @@ export function ClipCard() {
       )}
       {c.camera && <p class="muted">● Your camera is on for clips{c.others.length > 0 && ` (${c.others.join(', ')})`}.</p>}
       {c.note && <p role="status">{c.note}</p>}
+      {c.problem && (
+        <>
+          <p class="status bad">{c.problem}</p>
+          <OpenSettings pane="screen" />
+        </>
+      )}
     </div>
   )
 }

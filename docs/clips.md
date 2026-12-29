@@ -1,6 +1,6 @@
 # Clips
 
-The last 30 seconds of the game, saved when something worth keeping happens. For Windows 10 and 11;
+The last 30 seconds of the game, saved when something worth keeping happens. For Windows 10 and 11, and macOS (see below);
 no OBS, Game Bar or anything else to install.
 
 ## Using it
@@ -36,12 +36,15 @@ says so. Clips take up the folder owner's storage, at about 20 to 40 MB each.
 
 ## macOS
 
-Sharing a camera into someone else's clip is the same everywhere. Recording on a Mac is limited, and
-has not been tried on one:
+Sharing a camera into someone else's clip is the same everywhere. Recording on a Mac is built but
+**has not been tried on one**:
 
-- What the computer plays is not captured, so friends' voices are missing; only your microphone is.
-- The app does not ask for the screen recording permission. Recording may fail until it is allowed in
-  System Settings → Privacy & Security.
+- Recording what the Mac plays (friends' voices) needs macOS 14.2 or later.
+- The first time, macOS asks to allow the microphone, screen recording and system audio recording
+  (System Settings → Privacy & Security). After changing one, quit and reopen GGOverlay. If something
+  is refused, a note on the game screen says so.
+- The app is not signed with an Apple certificate, so macOS may ask again after an update.
+- The save shortcut is `⌘+Shift+S`, taken only while recording.
 
 ## Trying the layout alone
 

@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('ggDetect', {
 })
 contextBridge.exposeInMainWorld('ggClips', {
   platform: process.platform,
-  source: () => ipcRenderer.invoke('clips:source'),
+  source: (withMic) => ipcRenderer.invoke('clips:source', !!withMic),
   write: (file, data) => ipcRenderer.invoke('clips:write', String(file), data),
   folder: () => ipcRenderer.invoke('clips:folder'),
   chooseFolder: () => ipcRenderer.invoke('clips:choose'),
