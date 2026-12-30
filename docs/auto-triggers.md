@@ -63,6 +63,25 @@ Its look (`winecraft.css`) follows the Winecraft rulebook: lined paper, ink and 
 
 The design assumes the game is full screen. In a window, drag the pieces into place.
 
+## WE'RE ALL IN!
+
+The log names no winners, so the game window is read, on Windows only, with the recogniser built into
+Windows (`ocr.ps1`). In a 1v1 the two names stay at the top while it is played, and the loser is whoever
+is not on the last WINNER screen once the names have stayed away for twelve seconds. Scores are not
+counted, since some minigames are first to a number and others most points on a timer. A free-for-all
+says "Free For All!" at the top and is read the same way, the name under WINNER being its winner.
+
+A team game says "Red Team vs Cyan Team" and WINNER names a colour, so each player on the other side is
+charged. Who is on which side is read before the game starts: from the names in the black boxes either
+side of VS (a name has to hold still for two readings, as the boxes spin), from the list of a team's
+members on the betting screen, and from "You are on the Red Team!". A player none of those placed is not
+charged, so a missed name means a missed drink, not a wrong one. The log is read only for who is in the
+game.
+
+One computer is enough at a table of two. With more, players are matched by their name in the game or
+at the table. 1v1s are checked against a recording of three timed minigames. Free-for-alls, team games
+and the rounds of a first-to-three have only been checked against a video and not yet tried live.
+
 ## Minecraft: Java Edition
 
 The game writes every chat line to `logs/latest.log`, and deaths and advancements are chat lines, so

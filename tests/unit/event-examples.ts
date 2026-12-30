@@ -109,6 +109,7 @@ const typed = minecraft('[13:25:23] [Render thread/INFO]: [CHAT] <Sam> Ivy_1 was
 
 const VS = { header: ['sunflower9k vs Pip', '3 - Jumping Through Hoops - 0'] }
 const WON = { winner: ['WINNER', 'Pip'] }
+const FFA = { header: ['Free For All!', 'Hot Potato'] }
 
 /** One frame a second, as `[frame, seconds]`. */
 const watched = (...scene: [object, number][]) => async () => {
@@ -121,11 +122,18 @@ const watched = (...scene: [object, number][]) => async () => {
 
 export const EXAMPLES: Record<string, Record<string, Example>> = {
   'were-all-in': {
+    'ffa-win': {
+      happens: { 'a name on the winner screen of a free-for-all': watched([FFA, 10], [WON, 3], [{}, 20]) },
+      not: {
+        'the winner of a 1v1': watched([VS, 10], [WON, 3], [{}, 20]),
+        'the loser screen': watched([FFA, 10], [{ winner: ['LOSER'] }, 3], [{}, 20]),
+      },
+    },
     'duel-loss': {
       happens: { 'the other player is on the last winner screen': watched([VS, 10], [WON, 3], [{}, 20]) },
       not: {
         'a round won, with the minigame still going': watched([VS, 10], [WON, 3], [VS, 30]),
-        'a winner screen with no 1v1 before it': watched([WON, 3], [{}, 20]),
+        'a winner screen with no minigame before it': watched([WON, 3], [{}, 20]),
       },
     },
   },

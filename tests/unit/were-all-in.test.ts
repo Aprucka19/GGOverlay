@@ -88,3 +88,118 @@ describe('slips seen in the recording', () => {
     expect(sameSize(words).map((w: any) => w.t)).toEqual(['WINNER', 'sunflower9k'])
   })
 })
+
+describe('a free-for-all', () => {
+  const ffa: Frame = { header: ['Free For All!', 'Hot Potato'], round: ['7/20'] }
+  const won = (name: string, ...more: string[]): Frame => ({ winner: ['WINNER', name, ...more] })
+  const run = (roster: string[], ...scene: [Frame, number][]) => {
+    const found: any[] = []
+    const match = createMatch({ emit: (f: any) => found.push(f), me: () => 'sunflower9k', roster: () => roster })
+    let now = 0
+    for (const [frame, seconds] of scene) for (let i = 0; i < seconds; i++) match.feed(frame, (now += 1000))
+    return found
+  }
+
+  it('counts the winner once, by their name in the game', () => {
+    expect(run(['sunflower9k', 'Pumpkin'], [ffa, 20], [won('Punpkin'), 3], [nothing, 30])).toEqual([{ type: 'ffa-win', who: 'mate', player: 'Pumpkin', at: '7:hot-potato' }])
+    expect(run(['sunflower9k', 'Pumpkin'], [ffa, 20], [won('sunflouer9kr'), 3], [nothing, 30])).toMatchObject([{ who: 'me', player: 'sunflower9k' }])
+  })
+  it('is not fooled by the line about the bet', () => {
+    expect(run(['sunflower9k', 'Pumpkin', 'Pip'], [ffa, 9], [won('Pip', 'You bet on Pumpkin!'), 3], [nothing, 20])).toMatchObject([{ who: 'other', player: 'Pip' }])
+  })
+  it('does not call a third player “the teammate”', () => {
+    expect(run(['sunflower9k', 'Pumpkin', 'Pip'], [ffa, 9], [won('Pumpkin'), 3], [nothing, 20])).toMatchObject([{ who: 'other' }])
+  })
+  it('ignores the LOSER screen, a round won with play going on, and a team', () => {
+    expect(run(['sunflower9k'], [ffa, 9], [{ winner: ['LOSER'] }, 3], [nothing, 30])).toEqual([])
+    expect(run(['sunflower9k'], [ffa, 9], [won('Pip'), 3], [ffa, 30])).toEqual([])
+    expect(run(['sunflower9k'], [ffa, 9], [won('Orange Team'), 3], [nothing, 30])).toEqual([])
+  })
+})
+
+describe('the WINNER banner, misread', () => {
+  it.each(['WNNER', 'wrNNEk', 'MNNER', 'WYNNER', 'wfNNER'])('still counts as %s', (banner) => {
+    expect(play('sunflower9k', [playing, 9], [{ winner: [banner, 'sunflower9k'] }, 3], [nothing, 30])).toHaveLength(1)
+  })
+  it('is not the betting screen', () => {
+    expect(play('sunflower9k', [playing, 9], [{ winner: ['On Win', 'On Loss', 'Pip'] }, 3], [nothing, 30])).toEqual([])
+  })
+})
+
+describe('the two teams at the top', () => {
+  it('are read from pieces, as the game’s header comes out', () => {
+    expect(readHeader(['vs.—Cyan Team', 'Soccer', 'vseCyan Team', 'Soccer', 'Red Team véan Team Sdceer'])).toMatchObject({ kind: 'team', names: ['red', 'cyan'], title: 'Soccer' })
+    expect(readHeader(['Blue Team vs Orange Team', 'Golf'])).toMatchObject({ kind: 'team', names: ['blue', 'orange'], title: 'Golf' })
+  })
+  it('are not read from a screen that names one team', () => {
+    expect(readHeader(['You are on the Red Team!'])).toBeNull()
+    expect(readHeader(['Red Team', 'Deliver tokens'])).toBeNull()
+  })
+})
+
+describe('a team minigame', () => {
+  const roster = ['sunflower9k', 'Pip', 'Pumpkin', 'Moss', 'Bramble']
+  const at = (t: string, x: number, y: number) => ({ t, x, y })
+  const box = (t: string, x: number, y: number) => ({ t, x, y, boxed: true })
+  const header: Frame = { header: ['Red Team vs Cyan Team', 'Soccer'], round: ['7/20'] }
+  const won = (team: string): Frame => ({ winner: ['WINNER', team] })
+  /** The line-up screen once it has stopped spinning: left of VS is the left team of the header. */
+  const lineUp = { screen: [box('sunflower9k', 0.3, 0.37), box('Pip', 0.3, 0.62), box('Pumpkin', 0.68, 0.37), box('Moss', 0.68, 0.62)] }
+  const betting = (team: string, mine: string, ...names: string[]) => ({
+    screen: [at('On Win', 0.5, 0.45), ...(mine ? [at(`You are on the ${mine} Team!`, 0.5, 0.22)] : []), at(`${team} Team`, 0.5, 0.93), ...names.map((n, i) => at(n, 0.1, 0.28 + i * 0.05))],
+  })
+  /** Each reading of a spinning box shows another name in it. */
+  const spinning: [object, number][] = ['Pip', 'Pumpkin', 'Moss'].map((name, i) => [{ screen: [box(name, 0.3, 0.37), box(['Moss', 'Pip', 'Pumpkin'][i], 0.68, 0.37)] }, 1])
+  const run = (...scene: [object, number][]) => {
+    const found: any[] = []
+    const match = createMatch({ emit: (f: any) => found.push(f), me: () => 'sunflower9k', roster: () => roster })
+    let now = 0
+    for (const [frame, seconds] of scene) for (let i = 0; i < seconds; i++) match.feed(frame, (now += 1000))
+    return found.map((f) => `${f.who}:${f.player}`).sort()
+  }
+
+  it('charges everyone the line-up put on the losing side, and nobody sitting out', () => {
+    expect(run([lineUp, 2], [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k', 'other:Pip'])
+    expect(run([lineUp, 2], [header, 20], [won('Red Team'), 3], [nothing, 30])).toEqual(['other:Moss', 'other:Pumpkin'])
+  })
+  it('turns the line-up round when the betting screen shows the left of VS is the right team', () => {
+    expect(run([betting('Cyan', '', 'sunflower9k', 'Pip'), 3], [lineUp, 2], [header, 20], [won('Red Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k', 'other:Pip'])
+  })
+  it('takes a team from the betting screen', () => {
+    expect(run([betting('Cyan', '', 'Pumpkin', 'Moss'), 5], [header, 20], [won('Red Team'), 3], [nothing, 30])).toEqual(['other:Moss', 'other:Pumpkin'])
+  })
+  it('knows this player’s own side from the betting screen', () => {
+    expect(run([betting('Red', 'Red', 'sunflower9k'), 5], [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k'])
+    expect(run([betting('Red', 'Red', 'sunflower9k'), 5], [header, 20], [won('Red Team'), 3], [nothing, 30])).toEqual([])
+  })
+  it('charges nobody it cannot place: a spectator, or a line-up still spinning', () => {
+    expect(run(...spinning, [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual([])
+    // Names floating over players in the world are not boxed, so they are nobody's line-up.
+    const tags = { screen: [at('Pip', 0.3, 0.3), at('Moss', 0.68, 0.3)] }
+    expect(run([tags, 4], [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual([])
+    expect(run([header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual([])
+  })
+  it('does not carry one minigame’s teams into the next', () => {
+    expect(run([lineUp, 2], [header, 9], [won('Cyan Team'), 3], [nothing, 30], [header, 9], [won('Cyan Team'), 3], [nothing, 30])).toHaveLength(2)
+  })
+  it('knows names through the slips boxed names are really read with', () => {
+    const real: Frame & { screen: object[] } = { screen: [box('Pumkittg', 0.32, 0.39), box('traubeUa', 0.32, 0.69), box('Ready" 4', 0.17, 0.32), box('Fonkg', 0.69, 0.41), box('Driad', 0.69, 0.68)] }
+    const found: any[] = []
+    const match = createMatch({ emit: (f: any) => found.push(f), me: () => 'ReadyJP', roster: () => ['ReadyJP', 'Pumkitty', 'XEEN', 'troubella', 'Riki', 'Driad', 'Fonky'] })
+    let now = 0
+    for (const [frame, seconds] of [[real, 3], [header, 20], [won('Cyan Team'), 3], [nothing, 30]] as [Frame, number][])
+      for (let i = 0; i < seconds; i++) match.feed(frame, (now += 1000))
+    expect(found.map((f) => f.player).sort()).toEqual(['Pumkitty', 'ReadyJP', 'troubella'])
+  })
+  it('counts a box that was missed in the reading just before', () => {
+    const without = { screen: lineUp.screen.filter((p) => p.t !== 'Pip') }
+    expect(run([lineUp, 1], [without, 1], [lineUp, 1], [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k', 'other:Pip'])
+  })
+  it('takes a box read twice as one box, not a spinning stack', () => {
+    const twice = { screen: [...lineUp.screen, box('sunflower9k <', 0.305, 0.372)] }
+    expect(run([twice, 2], [header, 20], [won('Cyan Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k', 'other:Pip'])
+  })
+  it('counts only the last winner of a first-to-three', () => {
+    expect(run([lineUp, 2], [header, 9], [won('Red Team'), 3], [header, 9], [won('Cyan Team'), 3], [nothing, 30])).toEqual(['me:sunflower9k', 'other:Pip'])
+  })
+})

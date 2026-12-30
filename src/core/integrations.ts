@@ -50,7 +50,10 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'were-all-in',
     name: "WE'RE ALL IN!",
-    events: [{ id: 'duel-loss', label: 'A player loses a 1v1 minigame', note: '1v1 only, read from the screen on Windows', like: /loses? a (1v1|duel)/i }],
+    events: [
+      { id: 'ffa-win', label: 'A player wins a free-for-all minigame', note: 'Read from the screen on Windows', like: /wins? a free.?for.?all/i },
+      { id: 'duel-loss', label: 'A player loses a 1v1 or team minigame', note: 'read from the screen on Windows', like: /loses? a (1v1|duel)/i },
+    ],
   },
   {
     id: 'minecraft',
