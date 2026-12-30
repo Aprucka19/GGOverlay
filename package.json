@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "fake-friends": "node scripts/fake-friends.mjs",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
@@ -54,6 +55,8 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
+        "NSMicrophoneUsageDescription": "GGOverlay records your microphone into clips, only if you turn clip recording on.",
+        "NSAudioCaptureUsageDescription": "GGOverlay records what your Mac plays, such as your friends' voices, into clips, only if you turn clip recording on.",
         "NSCameraUsageDescription": "GGOverlay shows your friends your camera while you owe a drink, only if you turn drink cameras on.",
         "NSAppleEventsUsageDescription": "GGOverlay shows what Spotify is playing and lets you pause, skip and change its volume."
       },
@@ -75,6 +78,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "mediabunny": "^1.66.8",
     "nostr-tools": "^2.26.1",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4"

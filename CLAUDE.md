@@ -10,6 +10,18 @@ the look-alikes that must not count before the code, copy real log lines, and tu
 failing test before fixing it, then look for the same mistake elsewhere. `tests/unit/every-rule.test.ts`
 covers every event and ruleset by itself and fails for an event without examples.
 
+## Windows 10, Windows 11 and macOS
+
+Players use all three. Check every change that touches the app on each of them before calling it done.
+
+- Look for what differs: screen and sound capture, camera and screen permissions, global shortcuts,
+  overlay window behaviour, file paths, and anything behind `process.platform`.
+- Run what can be run here, and read the CI results: it builds on macOS and tests on a Windows server,
+  which is not the same as Windows 10 or 11.
+- Say which of the three were actually tried, which were only built by CI, and which were not checked.
+  Never report a platform as working from reading the code.
+- If a feature cannot work, or works only in part, on one of them, say so and write it in its docs.
+
 ## Testing without getting in the way
 
 - `npm run build && npx playwright test` is invisible: `playwright.config.ts` sets `GG_QUIET`, so app

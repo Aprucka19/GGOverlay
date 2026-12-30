@@ -23,9 +23,15 @@
 .theme-sts2 button.ghost { background: transparent; box-shadow: none; border-color: transparent; }
 
 /* The resting strip: one line, wide and short. */
-.panel.strip { height: 52px; padding: 0 14px; justify-content: center; }
-.strip-line { display: flex; align-items: center; justify-content: center; gap: 18px; white-space: nowrap; overflow: hidden; }
-.strip-scores { display: flex; gap: 10px; }
+.panel.strip { min-height: 52px; padding: 4px 14px; justify-content: center; }
+.strip-line { display: flex; align-items: center; justify-content: center; gap: 18px; white-space: nowrap; min-width: 0; }
+.strip-scores { display: flex; gap: 10px; min-width: 0; overflow: hidden; }
+/* One line always: when it is too narrow, names are cut short, the left-hand one first. Scores stay. */
+.strip-line > :not(.strip-scores) { flex-shrink: 0; }
+.strip-scores li { flex: 0 1 auto; min-width: 4em; }
+.strip-scores li:first-child { flex: 1 1 0; max-width: max-content; min-width: 4.5em; }
+.strip-scores li span { overflow: hidden; min-width: 0; }
+.strip-scores li b { flex-shrink: 0; }
 .strip-scores li { display: flex; align-items: baseline; gap: 8px; padding: 2px 12px; border-bottom: 3px solid var(--who); font-size: 1.05rem; }
 .strip-scores b { font-size: 1.5rem; }
 .theme-sts2 .strip-scores li { background: rgb(0 0 0 / .3); border-radius: 4px; }
@@ -51,7 +57,8 @@
 .theme-sts2 .cams li.done { border-color: var(--teal); }
 
 /* The buttons at the end of the resting strip. */
-.strip-line .media { display: flex; gap: 6px; }
+/* The buttons keep to the right-hand end, also on a line of their own. */
+.strip-line .media { display: flex; gap: 6px; margin-left: auto; }
 .strip-line .media button { padding: 2px 10px; }
 .strip-line { gap: 14px; }
 

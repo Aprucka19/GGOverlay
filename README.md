@@ -61,6 +61,11 @@ Pick **Drink cameras** in ⚙️ Settings to see whoever owes a drink until they
 by default. 🎵 on the overlay shares or joins a Spotify Jam, and on a Mac also controls your Spotify app. Details, limits and what is untested:
 [docs/spotify-and-video.md](docs/spotify-and-video.md).
 
+## Clips
+
+Save the last 30 seconds with friends' voices and, if they agree, their cameras. Nothing else to
+install: [docs/clips.md](docs/clips.md).
+
 ## Rulesets
 
 Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡, for games the app can

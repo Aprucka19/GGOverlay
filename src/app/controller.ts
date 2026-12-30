@@ -5,6 +5,7 @@ import { deriveRoom, newRoomCode } from '../net/crypto'
 import { connectRelays } from '../net/relay'
 import { desktop } from './desktop'
 import { receiveSignal } from '../cams/bridge'
+import type { ClipStatus } from '../clips/clips'
 import { getClip, playClip, saveClip } from '../sounds/clips'
 import { createSession, type Session, type SessionView } from '../net/session'
 import { record, undo } from '../settings/history'
@@ -18,11 +19,13 @@ export interface AppState {
   settings: Settings
   /** There is a settings change to take back. */
   canUndo: boolean
+  /** What the main window is recording; missing until it has something to say. */
+  clips?: ClipStatus
 }
 
 type Message =
   | { to: 'overlay'; state: AppState }
-  | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true; sound?: string; undo?: true }
+  | { to: 'main'; action?: Action; settings?: Partial<Settings>; hello?: true; sound?: string; undo?: true; clip?: true }
 
 const isOverlay = new URLSearchParams(location.search).get('view') === 'overlay'
 const channel = new BroadcastChannel('ggoverlay-' + (new URLSearchParams(location.search).get('profile') ?? 'me'))
@@ -48,9 +51,23 @@ channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.hello) set({})
     if (data.sound) void playSound(data.sound)
     if (data.undo) undoSettings()
+    if (data.clip) pressClip()
   }
 }
 if (isOverlay) channel.postMessage({ to: 'main', hello: true } satisfies Message)
+
+/** For code outside the interface that follows the room. */
+export const getApp = () => state
+export const watchApp = (listener: (s: AppState) => void) => void listeners.add(listener)
+export const setClipStatus = (clips: ClipStatus) => set({ clips })
+
+let clipPressed = () => {}
+export const onClipPress = (handler: () => void) => void (clipPressed = handler)
+/** Save the last 30 seconds. The main window does the recording. */
+export function pressClip() {
+  if (isOverlay) return channel.postMessage({ to: 'main', clip: true } satisfies Message)
+  clipPressed()
+}
 
 export function useApp(): AppState {
   const [s, setS] = useState(state)

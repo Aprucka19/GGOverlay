@@ -14,6 +14,7 @@ import { loadLibrary, loadProfile, saveToLibrary } from '../store'
 import { CopyButton, Qr, Sheet } from '../ui'
 import { Board, Timer } from './Board'
 import type { Draft } from './Editor'
+import { ClipCard } from '../../clips/ClipControls'
 import { ConnectionsStrip } from '../../detect/Connections'
 import { JamBox } from '../../spotify/Jam'
 import { Modifier, Strengths } from './Modifier'
@@ -113,6 +114,7 @@ export function Game({ edit, library }: { edit: (d: Draft) => void; library: () 
         <>
           <h2 class="set-name">{snap.game.ruleset.name}</h2>
           <ConnectionsStrip app={app} />
+          <ClipCard />
           {snap.game.jam && (
             <div class="card">
               <JamBox />

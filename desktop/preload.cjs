@@ -56,6 +56,17 @@ contextBridge.exposeInMainWorld('ggDetect', {
   onRunning: listen('detect:running'),
   onName: listen('detect:name'),
 })
+contextBridge.exposeInMainWorld('ggClips', {
+  platform: process.platform,
+  source: (withMic) => ipcRenderer.invoke('clips:source', !!withMic),
+  write: (file, data) => ipcRenderer.invoke('clips:write', String(file), data),
+  folder: () => ipcRenderer.invoke('clips:folder'),
+  chooseFolder: () => ipcRenderer.invoke('clips:choose'),
+  usualFolder: () => ipcRenderer.invoke('clips:usual'),
+  openFolder: () => ipcRenderer.send('clips:open'),
+  setArmed: (on) => ipcRenderer.send('clips:armed', !!on),
+  onKey: listen('clips:key'),
+})
 if (process.platform === 'darwin')
   contextBridge.exposeInMainWorld('ggSpotify', {
     read: () => ipcRenderer.invoke('spotify:read'),
