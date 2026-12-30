@@ -5,11 +5,13 @@ import type { Action, GameState, Player } from '../core/types'
 export interface Detection {
   game: string
   type: string
-  who: 'me' | 'mate' | 'all'
+  who: 'me' | 'mate' | 'all' | 'other'
   /** Where in the game it happened; the same on every player's machine. */
   at: string
   /** Who the game blames, by their name in the game. */
   by?: string
+  /** Who it happened to, by their name in the game, where the game shows names. */
+  player?: string
 }
 
 /**
@@ -33,7 +35,11 @@ export function toActions(found: Detection, state: GameState, meId: string, onli
   if (!event) return []
   // "The teammate" only means someone in particular at a table of two.
   const others = players.filter((p) => p.id !== meId)
-  const subject = found.who === 'me' ? meId : found.who === 'mate' && others.length === 1 ? others[0].id : ''
+  const same = (name?: string) => !!name && name.toLowerCase() === found.player?.toLowerCase()
+  const byName = found.who === 'me' ? undefined : (others.find((p) => same(p.link?.name)) ?? others.find((p) => same(p.name)))
+  // Where the game gave a name and it is nobody's, a teammate known by another name is someone else.
+  const mate = found.who === 'mate' && others.length === 1 && !(found.player && others[0].link?.name)
+  const subject = found.who === 'me' ? meId : (byName?.id ?? (mate ? others[0].id : ''))
   if (!event.table && !subject) return []
   // Whose moment it was is part of its name, so two players' potions both count for "everyone drinks".
   const key = `${found.game}:${found.at}${event.table || event.once ? '' : `:${subject}`}`

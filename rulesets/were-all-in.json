@@ -3,10 +3,11 @@
   "version": 2,
   "name": "WE'RE ALL IN!",
   "author": "Nash",
+  "game": "were-all-in",
   "description": "Win the minigames. Bets, chips and stars don't count. A tie or a cancelled round: nobody drinks.",
   "pace": null,
   "rules": [
-    { "id": "solo-win", "type": "others", "trigger": "Wins a free-for-all minigame", "message": "{player} won the minigame. Everyone else drinks {drink}.", "sips": 2 },
-    { "id": "loss", "type": "one", "trigger": "Loses a 1v1 or team minigame", "message": "{player} lost the minigame and drinks {drink}.", "sips": 2 }
+    { "id": "solo-win", "type": "others", "trigger": "Wins a free-for-all minigame", "message": "{player} won the minigame. Everyone else drinks {drink}.", "sips": 2, "event": "ffa-win" },
+    { "id": "loss", "type": "one", "trigger": "Loses a 1v1 or team minigame", "message": "{player} lost the minigame and drinks {drink}.", "sips": 2, "event": "duel-loss" }
   ]
 }

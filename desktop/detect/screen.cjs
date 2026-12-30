@@ -3,14 +3,15 @@
  * the game is covered and sees nothing else. Captures stay in memory on this machine: they are
  * cropped, handed to a local recogniser over a pipe and dropped. Nothing is written or sent.
  *
- * The prototype only has a recogniser for macOS (Apple's Vision, built from ocr.swift on first
- * use, which needs the Xcode command line tools).
+ * The recogniser is Apple's Vision on macOS (built from ocr.swift on first use, which needs the Xcode
+ * command line tools), and the one built into Windows (ocr.ps1).
  */
 const { execFile, spawn } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
 function createOcr(cacheDir) {
+  const windows = process.platform === 'win32'
   const binary = path.join(cacheDir, 'gg-ocr')
   const source = path.join(__dirname, 'ocr.swift')
   let child = null
@@ -19,6 +20,12 @@ function createOcr(cacheDir) {
 
   const build = () =>
     (building ??= new Promise((resolve, reject) => {
+      if (windows) {
+        // PowerShell cannot run a script from inside app.asar either.
+        fs.mkdirSync(cacheDir, { recursive: true })
+        fs.writeFileSync(`${binary}.ps1`, fs.readFileSync(path.join(__dirname, 'ocr.ps1')))
+        return resolve()
+      }
       if (fs.existsSync(binary) && fs.statSync(binary).mtimeMs >= fs.statSync(source).mtimeMs) return resolve()
       // A packaged app keeps the source inside app.asar, which swiftc cannot open.
       const copy = `${binary}.swift`
@@ -28,7 +35,9 @@ function createOcr(cacheDir) {
     }))
 
   function start() {
-    child = spawn(binary, [], { stdio: ['pipe', 'pipe', 'ignore'] })
+    child = windows
+      ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${binary}.ps1`], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
+      : spawn(binary, [], { stdio: ['pipe', 'pipe', 'ignore'] })
     let out = ''
     child.stdout.on('data', (chunk) => {
       const lines = (out + chunk).split('\n')

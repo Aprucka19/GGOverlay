@@ -69,7 +69,7 @@ install: [docs/clips.md](docs/clips.md).
 ## Rulesets
 
 Rulesets are **manual** (any game; someone taps the rule) or **automatic** (⚡, for games the app can
-watch; currently Slay the Spire 2 and Minecraft: Java Edition). You can make and adjust either kind. Support for another game
+watch; currently Slay the Spire 2, Minecraft: Java Edition and WE'RE ALL IN!). You can make and adjust either kind. Support for another game
 comes with a new release. See [automatic triggering](docs/auto-triggers.md).
 
 - **Get it right:** [docs/making-rules.md](docs/making-rules.md) lists the situations every rule should be checked against.

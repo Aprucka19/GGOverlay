@@ -14,9 +14,12 @@ const debug = process.env.GG_DETECT_DEBUG ? (...parts) => console.log(new Date()
 const PROCESSES = {
   // The server is Java too, so off Windows the command line has to name the game.
   minecraft: { names: ['javaw.exe', 'java.exe', 'Minecraft.exe'], args: /--gameDir|net\.minecraft\.client/ },
-  sts2: ['Slay the Spire 2', 'SlayTheSpire2', 'SlayTheSpire2.exe'] }
+  sts2: ['Slay the Spire 2', 'SlayTheSpire2', 'SlayTheSpire2.exe'],
+  'were-all-in': ['WereAllIn.exe', 'WereAllIn'],
+}
 
 const SOURCES = {
+  'were-all-in': (options) => require('./were-all-in.cjs').createWereAllInSource(options),
   minecraft: (options) => require('./minecraft.cjs').createMinecraftSource(options),
   sts2: (options) => {
     const { createSts2Source, HP_REGION, WINDOW } = require('./sts2.cjs')

@@ -128,7 +128,9 @@ function YourGame({ game, ruleset, players, meId }: { game: Integration; ruleset
         <button class="primary" onClick={() => change({ game: game.id })}>Connect {game.name}</button>
       )}
       <p class="muted">
-        {connected
+        {game.id === 'were-all-in'
+          ? "Reads the game's window and log on this computer, on Windows. Pictures are never saved or sent; only the rule that fired, whether you are connected and your name in the game are shared."
+          : connected
           ? "Reads the game's own log and save on this computer. Only the rule that fired, whether you are connected and your name in the game are shared."
           : 'Everyone connects their own game, on their own computer. Each computer only reports what happens to its player.'}
       </p>
