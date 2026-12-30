@@ -72,7 +72,7 @@ export function useDrinkVideo(inRound: boolean) {
     let stream: MediaStream | undefined
     let over = false
     setProblem('')
-    openCamera().then(
+    openCamera(app.settings.cameraId).then(
       (s) => {
         if (over) return s.getTracks().forEach((t) => t.stop())
         stream = s
@@ -87,7 +87,7 @@ export function useDrinkVideo(inRound: boolean) {
       stream?.getTracks().forEach((t) => t.stop())
       setCamera(null)
     }
-  }, [wantCamera, mesh])
+  }, [wantCamera, mesh, app.settings.cameraId])
 
   const meeting = !!game?.meeting
   useEffect(() => {

@@ -5,6 +5,7 @@ import { OverlaySettings } from '../app/screens/OverlaySettings'
 import { defaults, LIMITS, resetLayout, resetSettings, type Settings } from '../app/store'
 import { OpenSettings } from '../app/OpenSettings'
 import { BLOCKED, chooseCameras } from '../cams/camera'
+import { CameraPicker } from '../cams/CameraPicker'
 import { DEFAULT_OPTIONS, type GameOptions } from '../core/rounds'
 import { integration } from '../core/integrations'
 import { designFor, moved, placement, reset } from '../overlay/layout'
@@ -80,6 +81,7 @@ export function SettingsScreen({ arrange }: { arrange?: () => void }) {
             <option value="share">Watch, and show my camera while I drink</option>
           </select>
         </label>
+        {s.cameras === 'share' && <CameraPicker value={s.cameraId} choose={(id) => void chooseCameras('share', id).then(setProblem)} />}
         {problem && <p class="status bad">{problem}</p>}
         {problem === BLOCKED && <OpenSettings pane="camera" />}
         {slider('Video size', 'camSize', (v) => `${v} px`)}

@@ -199,7 +199,7 @@ One settings screen, ⚙️, on phones and desktop; the overlay shows the same o
 
 | Section | Settings | Saved |
 | --- | --- | --- |
-| Drink cameras | off / watch / share, video size, overlay opacity | on your device |
+| Drink cameras | off / watch / share, which camera (such as OBS Virtual Camera), video size, overlay opacity | on your device |
 | Popups | seconds on screen, overlay size | on your device |
 | Sound | chime, soundboard volume | on your device |
 | Overlay panel (desktop) | corner, scale, opacity, accent, compact, wiggle | on your device |
