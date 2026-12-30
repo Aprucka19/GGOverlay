@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BAR_HEIGHT, gameArea, moved, place, placement, reset, spotAt } from '../../src/overlay/layout'
+import { BAR_HEIGHT, gameArea, moved, place, placement, reset, spotAt, toolbarTop } from '../../src/overlay/layout'
 
 const own = { corner: 'tr' as const, offsetX: 16, offsetY: 16, width: 300, height: 0, compact: false, layouts: {} }
 /** A notched MacBook: the window starts under the notch and the game is letterboxed below that. */
@@ -46,5 +46,25 @@ describe('overlay layouts', () => {
     const area = gameArea(mac.display, 16 / 9)
     expect(spotAt(1028, 0, area).y).toBeLessThan(0)
     expect(spotAt(-50, -900, area)).toEqual({ x: 0, y: -area.y / area.height })
+  })
+})
+
+describe('arrange toolbar', () => {
+  const bar = { x: 582, y: 719, width: 756, height: 62 }
+
+  it('stays put while it covers nothing', () => {
+    expect(toolbarTop(bar, [{ x: 0, y: 0, width: 300, height: 300 }], 1160)).toBe(719)
+  })
+
+  it('moves off a box dropped under it', () => {
+    const cams = { x: 639, y: 714, width: 242, height: 234 }
+    const top = toolbarTop(bar, [cams], 1160)
+    expect(top + bar.height <= cams.y || top >= cams.y + cams.height).toBe(true)
+  })
+
+  it('covers as little as it can when there is no clear height', () => {
+    const tall = { x: 0, y: 0, width: 1920, height: 1160 }
+    const extra = { x: 582, y: 700, width: 756, height: 100 }
+    expect(toolbarTop(bar, [tall, extra], 1160)).not.toBe(719)
   })
 })

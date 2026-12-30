@@ -93,6 +93,17 @@ test('arrange mode lets the cameras be dragged and resized', async () => {
   const width = (await video.boundingBox())!.width
   await drag('.cam-resize', 60, 0)
   await expect.poll(async () => Math.round((await video.boundingBox())!.width - width)).toBe(60)
+  // Dropped where the toolbar is, the toolbar moves aside and the handle can still be grabbed.
+  const toolbar = overlay.getByRole('toolbar', { name: 'Arrange overlay' })
+  const bar = (await toolbar.boundingBox())!
+  const handle = (await overlay.locator('.cam-handle').boundingBox())!
+  await drag('.cam-handle', bar.x + bar.width / 2 - (handle.x + handle.width / 2), bar.y + bar.height / 2 - (handle.y + handle.height / 2))
+  await expect
+    .poll(() => overlay.evaluate(() => {
+      const box = document.querySelector('.cam-handle')!.getBoundingClientRect()
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.className
+    }))
+    .toBe('cam-handle')
   // Dragged far off, it stops at the edge.
   await drag('.cam-handle', -4000, -4000)
   await expect.poll(async () => Math.round((await strip.boundingBox())!.x)).toBe(0)
